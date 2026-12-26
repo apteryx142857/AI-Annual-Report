@@ -71,7 +71,7 @@ python3 report.py --year 2025 --offset 8 --no-local ./laptop.tar.gz ./workstatio
 
 工作区名和会话标题各有独立开关，默认都关闭。它们可以和任何模式搭配。只有明确选择写信的用户才需要让 Agent 读取上下文。标题可能包含业务信息，从原始会话提取时请谨慎开启。缺少显式标题的会话仍显示代号。
 
-要写信，请将 [完整 Prompt](docs/AGENT_PROMPT.md) 交给可访问本机的 GPT 或 Claude。模型在你授权的范围内挑选跨月份和工作区的对话，逐段读完，写成一封信。只在模型处理原始会话并写作时消耗 Token。检查成稿后执行以下命令。
+要写信，请将 [完整 Prompt](docs/AGENT_PROMPT.md) 交给可访问本机的 GPT 或 Claude。模型会在授权范围内选取不同阶段、不同工作区的对话，逐段读完。信里按时间顺序串起长期项目与日常小事，回顾这一年做选择时的变化，也写下对来年的祝愿。只在模型处理原始会话并写作时消耗 Token。检查成稿后执行以下命令。
 
 ```sh
 python3 report.py --letter output/letter.txt -o output/with-letter.html
