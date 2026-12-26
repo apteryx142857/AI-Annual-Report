@@ -1,0 +1,239 @@
+#!/usr/bin/env python3
+"""Generate a private, self-contained AI annual report without a server."""
+
+import argparse
+import datetime as dt
+import os
+import sys
+from pathlib import Path
+
+import scan
+import scan_claude
+from archives import PACKS, open_sources
+from build import render
+from demo import demo
+from packs import clean_pack, device_label, export_file, read_packs
+
+
+def options():
+    now = dt.datetime.now().astimezone()
+    p = argparse.ArgumentParser(
+        description="本地生成 Codex 与 Claude Code 年报，默认离线。", allow_abbrev=False
+    )
+    p.add_argument(
+        "sources",
+        nargs="*",
+        type=Path,
+        help="精简包、Codex 会话目录、rollout、ZIP、7z、TAR 或 TAR.GZ，可传多个",
+    )
+    p.add_argument("--year", type=int, help="报告年度，默认选择本地当年")
+    p.add_argument(
+        "--offset",
+        type=float,
+        default=now.utcoffset().total_seconds() / 3600,
+        help="固定 UTC 偏移（小时），默认本机当前偏移，例如 8 或 -5",
+    )
+    p.add_argument("--device", default="Local", help="本机别名，不使用主机名")
+    p.add_argument("--only", choices=["codex", "claude"], help="只统计一种工具")
+    p.add_argument("--no-local", action="store_true", help="只读列出的来源，不扫描本机")
+    p.add_argument(
+        "--codex-home",
+        type=Path,
+        help="指定 Codex 数据目录，默认 CODEX_HOME 或 ~/.codex",
+    )
+    p.add_argument(
+        "--claude-home",
+        type=Path,
+        help="指定 Claude Code 数据目录，默认 CLAUDE_CONFIG_DIR 或 ~/.claude",
+    )
+    p.add_argument(
+        "--show-names",
+        "--show-workspace-names",
+        action="store_true",
+        help="在本地报告或导出包中保留末级目录名（默认使用代号）",
+    )
+    p.add_argument(
+        "--show-session-names",
+        action="store_true",
+        help="显示明确记录的会话标题，可能含上下文信息",
+    )
+    p.add_argument("--demo", action="store_true", help="仅用合成数据体验，无需本机会话")
+    target = p.add_mutually_exclusive_group()
+    target.add_argument(
+        "--export",
+        type=Path,
+        metavar="FILE",
+        help="只导出精简包，支持 .pack.json.gz、.zip、.tar.gz 或 .tgz",
+    )
+    target.add_argument(
+        "-o", "--output", type=Path, help="生成路径，默认 output/report-年份.html"
+    )
+    p.add_argument(
+        "--letter",
+        type=Path,
+        help="嵌入 Agent 阅读完整会话后写好的单封来信 .txt，默认无来信页",
+    )
+    args = p.parse_intermixed_args()
+    if not (-14 <= args.offset <= 14 and (args.offset * 60).is_integer()):
+        p.error("请指定有效的 UTC 小时偏移")
+    if args.year is None:
+        args.year = now.astimezone(dt.timezone(dt.timedelta(hours=args.offset))).year
+    if not 1000 <= args.year <= 9999:
+        p.error("请指定四位数年份")
+    if args.demo and (args.sources or args.only or args.codex_home or args.claude_home):
+        p.error("--demo 只使用内置合成数据，不能组合其他来源")
+    if args.no_local and not (args.sources or args.demo):
+        p.error("--no-local 需要指定来源")
+    if args.letter:
+        if args.demo or args.export:
+            p.error("--letter 只能用于个人报告，不能用于演示或精简包")
+        args.letter = args.letter.expanduser()
+    return args
+
+
+def filtered(packs, only):
+    return [
+        p
+        for p in packs
+        if (not only or (p["product"] == "Codex") == (only == "codex"))
+        and any(row["msgs"] for row in p["rows"])
+    ]
+
+
+def inputs(args):
+    year, offset, names = args.year, args.offset, args.show_names
+    if args.demo:
+        return demo(year, offset)
+    local = device_label(args.device)
+    packs = []
+    if not args.no_local:
+        if args.only != "claude":
+            home = args.codex_home or Path(os.environ.get("CODEX_HOME") or "~/.codex")
+            packs.append(
+                scan.collect(
+                    home.expanduser(),
+                    local,
+                    year,
+                    offset,
+                    names,
+                    args.show_session_names,
+                )
+            )
+        if args.only != "codex":
+            home = args.claude_home or Path(
+                os.environ.get("CLAUDE_CONFIG_DIR") or "~/.claude"
+            )
+            packs.append(
+                scan_claude.collect(
+                    home.expanduser(),
+                    local,
+                    year,
+                    offset,
+                    names,
+                    args.show_session_names,
+                )
+            )
+    packs = filtered(packs, args.only)
+    used = {pack["device"] for pack in packs}
+    for index, path in enumerate(args.sources, 1):
+        imported = []
+        with open_sources(path) as roots:
+            for root in roots:
+                if root.is_file() and root.name.endswith(PACKS):
+                    imported.extend(
+                        read_packs(root, year, offset, names, args.show_session_names)
+                    )
+                elif args.only != "claude":
+                    imported.append(
+                        scan.collect(
+                            root,
+                            f"Import-{index}",
+                            year,
+                            offset,
+                            names,
+                            args.show_session_names,
+                        )
+                    )
+        imported = filtered(imported, args.only)
+        if not imported:
+            raise ValueError(
+                f"第 {index} 个外部来源没有匹配的用户消息，请检查年份、工具和文件结构"
+            )
+        # Keep the products from the same exported device together. Do not
+        # infer a device name from the local path or archive filename.
+        assigned = {}
+        for p in imported:
+            original = p["device"]
+            if original not in assigned:
+                alias = original
+                number = 2
+                while alias in used:
+                    suffix = f"-{number}"
+                    alias = original[: 24 - len(suffix)] + suffix
+                    number += 1
+                assigned[original] = alias
+                used.add(alias)
+            p["device"] = assigned[original]
+            packs.append(p)
+    if not packs:
+        raise ValueError(
+            "该年度没有可用消息。请检查数据目录和 --year，或使用 --demo 体验"
+        )
+    return [clean_pack(p, year, offset, names, args.show_session_names) for p in packs]
+
+
+def destination(args):
+    prefix = "demo" if args.demo else "report"
+    output = (
+        args.export or args.output or Path(f"output/{prefix}-{args.year}.html")
+    ).expanduser()
+    resolved = output.resolve()
+    root = Path(__file__).resolve().parent
+    protected = [
+        root / name
+        for name in (
+            "template.html",
+            "source/layout.html",
+            "docs/demo.html",
+            "package.json",
+            "package-lock.json",
+        )
+    ]
+    protected.extend(s.expanduser() for s in args.sources)
+    if args.letter:
+        protected.append(args.letter)
+    if any(
+        resolved == path.resolve()
+        or (output.exists() and path.exists() and output.samefile(path))
+        for path in protected
+    ):
+        raise ValueError("输出文件不能覆盖输入、模板、示例或项目配置")
+    if not args.export and output.suffix.lower() not in (".html", ".htm"):
+        raise ValueError("请指定独立的 .html 文件")
+    return output
+
+
+def main():
+    args = options()
+    try:
+        output = destination(args)
+        packs = inputs(args)
+        if args.export:
+            export_file(
+                output,
+                packs,
+                show_names=args.show_names,
+                session_names=args.show_session_names,
+            )
+            print("已导出精简包", output)
+        else:
+            render(packs, output, letter=args.letter)
+            print("已生成离线年报", output)
+    except (ValueError, OSError, RuntimeError, EOFError) as exc:
+        print("生成失败，" + str(exc), file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

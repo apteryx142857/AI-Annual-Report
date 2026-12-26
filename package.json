@@ -1,0 +1,19 @@
+{
+  "name": "ai-annual-report",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "bundle": "node bundle.mjs",
+    "build": "node bundle.mjs",
+    "test": "python3 -m unittest discover -s tests",
+    "demo": "python3 report.py --demo"
+  },
+  "dependencies": {
+    "esbuild": "^0.25.12",
+    "three": "^0.180.0"
+  },
+  "devDependencies": {
+    "prettier": "^3.6.2"
+  }
+}

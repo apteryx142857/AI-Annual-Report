@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#13283b">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data: blob:; media-src blob:">
+<title>AI Token Annual Report</title>
+<style>/*CSS*/</style>
+</head>
+<body>
+<div id="voyage">
+<div id="backup"></div>
+<canvas id="cosmos" aria-hidden="true"></canvas>
+<div class="shade"></div>
+<div id="curtain"></div>
+<header>
+<button id="brand" aria-label="回到封面"><svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M11 6h18l8 14-8 14H11L3 20z" stroke-linejoin="round"/><path d="m13 15 5 5-5 5m8 0h7" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="wordmark">AI Token Annual Report</span></button>
+<div class="controls">
+<div class="audio-controls">
+<button id="music" aria-label="背景音乐" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 16.5V5l12-2v11.5M9 8l12-2"/><ellipse cx="6" cy="17" rx="3" ry="2.6"/><ellipse cx="18" cy="15" rx="3" ry="2.6"/></svg><span>配乐</span><b>关</b></button>
+<button id="sound" aria-label="开场点火音效" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10v4m4-8v12m5-15v18m5-14v10m4-7v4"/></svg><span>点火</span><b>关</b></button>
+</div>
+<button id="auto" aria-label="自动播放" aria-pressed="false"></button>
+<button id="explore"><svg viewBox="0 0 24 24"><path d="M4 18V9m7 9V4m7 14v-6"/></svg>数据总览</button></div>
+</header>
+<nav id="rail" aria-label="章节"></nav>
+<main id="page" aria-live="polite"></main>
+<footer><button id="back" aria-label="上一章"></button><div id="number"></div><button id="next" aria-label="下一章"></button></footer>
+<div id="tower-tip" role="tooltip" hidden><b></b><span></span></div>
+<div id="track"><i></i></div>
+</div>
+<noscript>请开启 JavaScript 浏览年度报告。</noscript>
+<script>
+const [data, devices, modelUsage, claude, modelCache, night, report]=__DATA__;
+for (const row of data) row[3]=row[3].flatMap(([time, model, n])=>Array.from({length:n},()=>[time, model]));
+</script>
+<script>/*JS*/</script>
+<!--LICENSE-->
+</body></html>
