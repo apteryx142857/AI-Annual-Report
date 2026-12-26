@@ -89,6 +89,8 @@
   color: #182136;
 }
 .folio {
+  /* Keep the ink dark when mobile browsers auto-darken text over the paper canvas. */
+  color-scheme: only light;
   position: relative;
   height: calc(100% - 100px);
   transform: rotate(var(--tilt, 0deg));
@@ -284,6 +286,7 @@
     margin-top: 15px;
   }
   .ink {
+    color: #171b22;
     font-size: 16px;
     letter-spacing: 0.02em;
   }
