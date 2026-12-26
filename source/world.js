@@ -273,6 +273,17 @@ export function world(canvas, stats, getState) {
   }
   requestAnimationFrame(draw);
   return {
+    envelopePose() {
+      const envelope = art[7].children[0];
+      if (!envelope || halted || old !== 7) return null;
+      const screen = (x) => {
+        const p = new T.Vector3(x,0,0).applyMatrix4(envelope.matrixWorld).project(cam);
+        return { x:(p.x+1)*w/2, y:(1-p.y)*h/2 };
+      };
+      const a = screen(-1.31), b = screen(1.31), center = screen(0);
+      if (center.x<0 || center.x>w || center.y<0 || center.y>h) return null;
+      return {...center, width:Math.hypot(b.x-a.x,b.y-a.y),angle:Math.atan2(b.y-a.y,b.x-a.x)};
+    },
     towerAt(x, y) {
       return !halted && stationVisible ? pick(x, y) : -1;
     },

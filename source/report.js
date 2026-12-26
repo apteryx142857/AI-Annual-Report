@@ -355,7 +355,7 @@ function details(query = '', space = '') {
 function openLetter() {
   if (!note || paused) return;
   setAuto(false);
-  return showDialog(unfoldLetter(note, report.year, report.demo));
+  return showDialog(unfoldLetter(note, report.year, report.demo, scene?.envelopePose()));
 }
 async function showDialog(dialog) {
   station.clear();
