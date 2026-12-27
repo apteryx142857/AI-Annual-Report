@@ -34,6 +34,8 @@
 !/tests/test_*.py
 !/docs/
 !/docs/demo.webp
+!/docs/demo-desktop.webp
+!/docs/demo-mobile.webp
 !/demo.py
 !/docs/AGENT_PROMPT.md
 !/docs/demo.html
