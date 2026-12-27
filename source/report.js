@@ -357,7 +357,7 @@ function move(to, manual = false) {
 }
 function details(query = '', space = '') {
   setAuto(false);
-  showDialog(openExplorer(data, { query, space, claude, year: s.year, zone: s.zone }));
+  showDialog(openExplorer(data, { query, space, claude, year: s.year, zone: s.zone, demo: report.demo }));
 }
 function openLetter() {
   if (!note || paused) return;

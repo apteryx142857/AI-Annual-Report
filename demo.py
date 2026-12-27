@@ -31,11 +31,15 @@ STUDIOS = {
         ("打磨阅读动线", "微调字距", "设计折页", "适配小屏", "制作无障碍版"),
     ),
 }
-# These are fictional model labels too. Only the three product names are real.
+# Public model IDs are labels only. All activity and usage is simulated.
 MODELS = {
-    "Codex": ("tide-code-3", "tide-code-2", "cape-mini", "cape-reason"),
-    "Claude Code": ("lark-opal", "lark-amber", "lark-light", "lark-ink"),
-    "Cursor": ("prism-3", "prism-fast", "prism-2", "prism-tiny"),
+    "Codex": ("gpt-5.5", "gpt-5.4", "gpt-5.3-codex", "gpt-5.3-codex-spark"),
+    "Claude Code": (
+        "claude-opus-4-8", "claude-sonnet-4-6", "claude-opus-4-7", "claude-haiku-4-5-20251001",
+    ),
+    "Cursor": (
+        "gemini-3.1-pro-preview", "gemini-3-flash-preview", "gemini-2.5-pro", "gemini-2.5-flash",
+    ),
 }
 
 

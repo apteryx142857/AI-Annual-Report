@@ -220,7 +220,8 @@ export function spectrum(tools, modelUsage, claude, modelCache) {
     const modelRows = entries
       .map(([name, value]) => {
         const label = esc(name);
-        const shortLabel = esc(name.replace(/^claude-/, '').replace(/-20[0-9]{6}$/, ''));
+        const compact = name.replace(/^(gemini-[\d.]+-(?:pro|flash))-preview$/, '$1');
+        const shortLabel = esc((names.has(compact) ? name : compact).replace(/^claude-/, '').replace(/-20[0-9]{6}$/, ''));
         const note = name === '未归属' ? ' · 缺少明确的模型记录' : '';
         const [input, read] = current.cache.get(name) || [];
         const hit = hitRate(input, read);

@@ -182,7 +182,7 @@ export function openExplorer(data, opts = {}) {
   dialog.innerHTML = `
     <style>${css}</style>
     <div class="ex-head">
-      <h2 id="ex-title">数据总览</h2><span>${esc(year)}</span>
+      <h2 id="ex-title">${opts.demo ? '模拟数据' : '数据总览'}</h2><span>${esc(year)}</span>
       <div class="ex-nav">
         <button data-go="home">概况</button><button data-go="rhythm">节奏</button>
         <button data-go="projects">工作区</button><button data-go="table">对话榜</button>
@@ -240,10 +240,13 @@ export function openExplorer(data, opts = {}) {
         </div>
         <details>
           <summary>这些数字是怎么算的？</summary>
+          ${opts.demo ? `
+          <p>这份演示使用真实模型名称。设备、工作区、对话和来信均为虚构，用量与占比均为模拟值。演示不读取你的本机记录。</p>
+          <p>模拟器按固定随机种子生成一年的消息和用量。同一天在多台设备上发消息只算一个活跃日。总 Token 包含输入和输出，缓存读写已计入输入。Cursor 没有缓存记录，不参与缓存命中率计算。</p>` : `
           <p>统计 ${esc(year)} 年 ${esc(zone)} 的本地记录。有用户消息的日期称为活跃日。空白处也可能是缺少日志。对话榜搜索会同步筛选总览。</p>
           ${hasCodex ? '<p>Codex 日志包含压缩文件和归档。子代理、exec 和从分支继承的旧回合不计。模型取发送时关联的上下文。用量优先使用逐响应记录，旧日志在累计量变化时按最后一笔用量估算。</p>' : ''}
           <p>对话数、模型和工作区数按所选期间有消息的对话统计。未选择显示会话标题时，使用对话代号。</p>
-          <p>总 Token 为输入与输出之和，含缓存。缓存读取率为缓存读取量占全部输入的比例。用量随记录时间归入各月，跨月时可能出现仅有用量的行。横线代表缺少记录，Token 数不等于账单。</p>
+          <p>总 Token 为输入与输出之和，含缓存。缓存命中率为缓存读取量占有缓存记录的工具输入总量的比例。用量随记录时间归入各月，跨月时可能出现仅有用量的行。横线代表缺少记录，Token 数不等于账单。</p>
           ${hasCursor ? '<p>Cursor 消息取自本机 globalStorage/state.vscdb 中的对话气泡，只读取类型、时间、模型和用量字段。子代理、并行多模型的副本和模拟消息不计。Cursor 只记录输入与输出 Token，不含缓存读写，因此不参与缓存命中率。较新版本的 Cursor 不再在本地保存用量，此时只统计消息。</p>' : ''}
           ${hasClaude ? '<p>Claude Code 消息取自输入历史，由项目日志补充。只有能匹配到唯一回复模型的消息才归到该模型，其余列为“未归属”。</p>' : ''}
           ${
@@ -252,7 +255,7 @@ export function openExplorer(data, opts = {}) {
           <p>Claude Code 全年用量合并早期汇总${claude?.through ? `（截至 ${esc(claude.through)}）` : ''}和后续项目日志，去掉了重叠部分。输入包含普通输入、缓存读取与缓存写入。扣除缓存读取后仍含缓存写入和输出。${monthlyNote}月度汇总无法分开普通输入与输出，因此不计算该汇总的缓存读取率。</p>
           <p>按工作区或关键词筛选时，总览和对话榜都${sessionNote}即使没有筛选，工作区和对话榜也只列出能归属的用量，加总可能小于全年用量。</p>`
               : ''
-          }
+          }`}
         </details>
       </div>
     </div>`;
