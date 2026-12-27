@@ -11,6 +11,7 @@
 !/archives.py
 !/scan.py
 !/scan_claude.py
+!/scan_cursor.py
 !/build.py
 !/narrative.py
 !/packs.py

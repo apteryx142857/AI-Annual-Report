@@ -6,7 +6,7 @@ import { bindTowers } from './towers';
 import { flightTime } from './flight';
 import { world } from './world';
 import { soundtrack } from './sound';
-import { compute, fmt, pad, esc, dateText } from './stats';
+import { compute, fmt, pad, esc, dateText, amount, MIXED } from './stats';
 import { openExplorer } from '../explorer';
 import { poster } from './poster';
 import { devicePicker, bindDevicePicker } from './devices';
@@ -37,14 +37,22 @@ const right = svg('M3 12h17M14 5l7 7-7 7'),
   mini = svg('M5 12h14m-5-5 5 5-5 5', 18),
   star = '<span class="spark">✦</span>';
 const paired = s.tools.length > 1;
-let index = location.hash === '#letter' && note ? letter : ['#usage', '#usage-claude'].includes(location.hash) ? spectrumPage : destinations[location.hash] ?? 0,
+// Spectrum tabs: the combined view first, then one tab per product.
+const productTab = (hash) => {
+  const key = hash.replace('#usage-', '');
+  const i = s.tools.findIndex((t) => t.key === key);
+  return paired && i >= 0 ? i + 1 : 0;
+};
+const usageHash = (hash) => hash === '#usage' || (hash.startsWith('#usage-') && productTab(hash) > 0);
+const helpers = ['', '一个编程助手', '两个编程助手', '三个编程助手'];
+let index = location.hash === '#letter' && note ? letter : usageHash(location.hash) ? spectrumPage : destinations[location.hash] ?? 0,
   month = firstMonth,
   hour = s.peakHour,
   monthsPaused = false,
   monthTimer,
-  productIndex = location.hash === '#usage-claude' && paired ? 2 : 0,
+  productIndex = productTab(location.hash),
   usageMonth = -1,
-  byMessages = false,
+  byMessages = !usage.hasTokens(productIndex),
   showCache = false,
   port = 0,
   paused = false,
@@ -54,8 +62,8 @@ let index = location.hash === '#letter' && note ? letter : ['#usage', '#usage-cl
 $('voyage').classList.toggle('paired', paired);
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const cover =
-  () => `<div class="coverTop"><div class="overline">${s.year}${report.demo ? ' · 模拟数据' : ''}</div><h1>你的年度飞行日志</h1><div class="orn">${star}</div></div>
-<div class="coverFoot"><p>这一年，你和 ${paired ? '两个编程助手' : s.productName} 一起度过了 <b>${s.daily.length}</b> 天</p>
+  () => `<div class="coverTop"><div class="overline">${s.year}${report.demo ? ' · 模拟数据' : ''}</div><h1>你的年度飞行日志</h1><div class="orn">${star}</div>${paired ? `<div class="cover-tools">${s.tools.map((t) => `<span style="--tool:${t.color}">${esc(t.name)}</span>`).join('')}</div>` : ''}</div>
+<div class="coverFoot"><p>这一年，你和 ${paired ? helpers[s.tools.length] || '多个编程助手' : s.productName} 一起度过了 <b>${s.daily.length}</b> 天</p>
 <button class="ivory" data-fn="go">点火升空 ${right}</button></div><span class="sr">${s.year} 年度报告</span>`;
 const button = (fn, label) => `<button class="link" data-fn="${fn}">${label} ${mini}</button>`;
 const kicker = (label) => `<div class="kicker">${star} ${label}</div>`;
@@ -121,7 +129,7 @@ function make() {
       return `${kicker('星群 · 相遇的日子')}<h2>你点亮了这片星群</h2>
  ${big(fmt(s.daily.length), '天')}
  <p>${s.daily.length > 1 ? '从 ' + dateText(s.daily[0][0]) + ' 到 ' : ''}${dateText(s.daily.at(-1)[0])}，<br>你在 ${fmt(data.length)} 段对话里发出了 <strong>${fmt(s.count)}</strong> 条消息。</p>${s.streak > 1 ? `<p>最长的一次，连续 <strong>${s.streak}</strong> 天没有间断。</p>` : ''}
- ${paired ? `<div class="sky-key">${s.tools.map((tool) => `<span>仅 ${tool.name} · ${tool.days.size - s.overlap} 天</span>`).join('')}<span>都用过 · ${s.overlap} 天</span></div>` : '<div class="annotation">一颗星代表一天，消息越多，星星越大</div>'}`;
+ ${paired ? `<div class="sky-key">${s.tools.filter((tool) => tool.only).map((tool) => `<span style="--star:${tool.color}">仅 ${tool.name} · ${tool.only} 天</span>`).join('')}<span style="--star:${MIXED.color}">${s.tools.length > 2 ? '同日并用' : '都用过'} · ${s.overlap} 天</span></div>` : '<div class="annotation">一颗星代表一天，消息越多，星星越大</div>'}`;
     case 2:
       return `${kicker('时钟 · 一天的节奏')}<h2>${hour === s.peakHour ? '这是你最忙的一小时' : '换个时间看看'}</h2>
  ${big(pad(hour) + ':00', '')}
@@ -156,7 +164,14 @@ function make() {
       <div class="postscript">来自 ${sender}　·　${report.year} 年${report.demo ? '　·　模拟数据' : ''}</div>
       <button class="ivory" data-fn="openLetter">拆开这封信 ${right}</button>`;
     case 8:
-      return `<div class="ending"><div class="overline future">${s.year + 1}</div><h2>下一站，想去哪儿？</h2><p>谢谢你在这 ${s.daily.length} 天里留下的记录。</p></div>
+      return `<div class="ending"><div class="overline future">${s.year + 1}</div><h2>下一站，想去哪儿？</h2><p>谢谢你在这 ${s.daily.length} 天里留下的记录。</p>
+ <div class="ending-stats">${[
+   [fmt(s.count), '条消息'],
+   [amount(s.total).replace(' ', ''), 'Token'],
+   [fmt(s.modelCount), '个模型'],
+ ]
+   .map(([n, label]) => `<div><b>${n}</b><span>${label}</span></div>`)
+   .join('')}</div></div>
  <div class="coverFoot"><button class="ivory" data-fn="poster">保存年度海报 ${svg('M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4', 20)}</button>
  <button class="again" data-fn="replay">再飞一次</button></div>`;
   }
@@ -422,7 +437,11 @@ $('page').addEventListener('click', (e) => {
     source = n;
   }
   if (fn === 'compare') pickedMonth = pickedMonth === n ? -1 : n;
-  if (fn === 'product') productIndex = n;
+  if (fn === 'product') {
+    productIndex = n;
+    // A product without local token counters opens on its message view.
+    if (!usage.hasTokens(n)) byMessages = true;
+  }
   if (fn === 'usageMonth') usageMonth = n === usageMonth ? -1 : n;
   if (fn === 'usageMode') byMessages = n === 1;
   if (fn === 'hour') hour = n;
@@ -542,10 +561,10 @@ move(index);
 window.addEventListener('hashchange', () => {
   if (destinations[location.hash] != null) move(destinations[location.hash], true);
   if (location.hash === '#letter' && note) move(letter, true);
-  if (['#usage', '#usage-claude'].includes(location.hash)) {
+  if (usageHash(location.hash)) {
     usageMonth = -1;
-    byMessages = false;
-    productIndex = location.hash === '#usage-claude' && paired ? 2 : 0;
+    productIndex = productTab(location.hash);
+    byMessages = !usage.hasTokens(productIndex);
     move(spectrumPage, true);
   }
 });

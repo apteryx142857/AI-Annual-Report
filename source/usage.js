@@ -55,9 +55,10 @@ function mergeCache(periods) {
 }
 const hitRate = (input, read) => (input ? ((100 * read) / input).toFixed(1) + '%' : '—');
 function mergePeriods(periods) {
-  const total = (key) => periods.reduce((n, m) => n + m[key], 0);
+  const total = (key) => periods.reduce((n, m) => n + (m[key] || 0), 0);
   return {
     input: total('input'),
+    uncached: total('uncached'),
     cached: total('cached'),
     output: total('output'),
     cache: mergeCache(periods),
@@ -67,12 +68,15 @@ function mergePeriods(periods) {
 }
 function byTool(tool, modelUsage, claude, modelCache) {
   const isClaude = tool.name === 'Claude Code';
+  // Cursor logs input and output only. Keep its input out of every hit-rate
+  // denominator so a missing counter never reads as a 0% cache hit.
+  const noCache = tool.name === 'Cursor';
   const months = tool.usage.map((row, i) => {
     const tokens = isClaude
       ? Object.entries(claude.months[i]).map(([name, [base, read, write]]) => [name, base + read + write])
-      : Object.entries(modelUsage[i]);
-    const cache = new Map(Object.entries((isClaude ? modelCache.claude : modelCache.codex)[i]));
-    return { ...row, tokens: new Map(tokens), cache };
+      : Object.entries(modelUsage[tool.key]?.[i] || {});
+    const cache = new Map(Object.entries(modelCache[tool.key]?.[i] || {}));
+    return { ...row, uncached: noCache ? row.input : 0, tokens: new Map(tokens), cache };
   });
   const annual = mergePeriods(months);
   if (isClaude) {
@@ -88,7 +92,7 @@ function byTool(tool, modelUsage, claude, modelCache) {
       annual.tokens.set(name, raw + read + write + out);
     }
   }
-  return { name: tool.name, annual, months, dates: [...tool.days.keys()].sort() };
+  return { name: tool.name, color: tool.color, annual, months, dates: [...tool.days.keys()].sort() };
 }
 export function spectrum(tools, modelUsage, claude, modelCache) {
   const apps = tools.map((tool) => byTool(tool, modelUsage, claude, modelCache));
@@ -110,7 +114,9 @@ export function spectrum(tools, modelUsage, claude, modelCache) {
     ['缓存读取', 'cached'],
     ['输出', 'output'],
   ];
-  return function usage(selected, byMessages, source = 0, showCache = false) {
+  usage.hasTokens = (source) => sum(views[source]?.annual.tokens || new Map()) > 0;
+  return usage;
+  function usage(selected, byMessages, source = 0, showCache = false) {
     const view = views[source];
     const { months, annual, dates } = view;
     const recorded = dates.filter((d) => selected < 0 || +d.slice(0, 2) === selected + 1);
@@ -124,16 +130,14 @@ export function spectrum(tools, modelUsage, claude, modelCache) {
     const missing = sum(annual.tokens) - months.reduce((s, m) => s + sum(m.tokens), 0);
     const claudeOnly = view.name === 'Claude Code';
     const combinedView = view === all;
-    const through = view.name === 'Codex' ? 0 : Number(claude?.through?.slice(5, 7) || 0);
+    const through =
+      claudeOnly || combinedView ? Number(claude?.through?.slice(5, 7) || 0) : 0;
     const partial = selected >= 0 && selected < through;
     const peakTokens = Math.max(...months.map((m) => sum(m.tokens)));
     const unitSize = peakTokens < 1e4 ? 1 : peakTokens < 1e8 ? 1e4 : 1e8;
     const fields = partial
       ? combinedView
-        ? [
-            ['Codex', 'codex'],
-            ['Claude Code', 'claude'],
-          ]
+        ? apps.map((app) => [app.name, app.name])
         : [
             ['普通输入和输出', 'base'],
             ['可查缓存读写', 'known'],
@@ -146,15 +150,18 @@ export function spectrum(tools, modelUsage, claude, modelCache) {
         ? `<div class="tool-tabs" role="group" aria-label="用量来源">${views
             .map((v, i) => {
               const n = sum((v.months[selected] ?? v.annual).tokens);
-              return `<button data-fn="product" data-n="${i}" aria-label="${esc(v.name)}" aria-pressed="${source === i}">${esc(v.name)}<small>${amount(n)}</small></button>`;
+              const dot = v.color ? ` style="--tool:${v.color}"` : '';
+              return `<button data-fn="product" data-n="${i}" aria-label="${esc(v.name)}" aria-pressed="${source === i}"${dot}><span class="tab-name">${esc(v.name)}</span><small>${amount(n)}</small></button>`;
             })
             .join('')}</div>`
         : '';
     const foot =
-      byMessages && view.name !== 'Codex'
+      !byMessages && view.name === 'Cursor' && !sum(annual.tokens)
+        ? '<div class="meter-note">较新版本的 Cursor 不在本地保存 Token 用量，可切换到「消息数」查看模型分布</div>'
+        : byMessages && view.name !== 'Codex'
         ? '<div class="meter-note">缺少回复模型标记的消息计入「未归属」</div>'
         : missing
-          ? `<div class="meter-note" data-exact="Claude Code 有 ${fmt(missing)} 个缓存读写 Token 仅计入全年。每月用量只统计有日期的部分。">${combinedView ? '月图含两款工具。' : ''}Claude Code 有 ${amount(missing)} 缓存 Token 仅计全年</div>`
+          ? `<div class="meter-note" data-exact="Claude Code 有 ${fmt(missing)} 个缓存读写 Token 仅计入全年。每月用量只统计有日期的部分。">${combinedView ? '月图含全部工具。' : ''}Claude Code 有 ${amount(missing)} 缓存 Token 仅计全年</div>`
           : '';
 
     const metric = byMessages ? 'messages' : 'tokens';
@@ -165,7 +172,7 @@ export function spectrum(tools, modelUsage, claude, modelCache) {
     if (claudeOnly && selected < 0)
       values.created = Object.values(claude.annual).reduce((total, v) => total + v[2], 0);
     if (partial) {
-      if (combinedView) [values.codex, values.claude] = apps.map((app) => sum(app.months[selected].tokens));
+      if (combinedView) for (const app of apps) values[app.name] = sum(app.months[selected].tokens);
       else {
         values.base = Object.values(claude.months[selected]).reduce((s, [n]) => s + n, 0);
         values.known = tokens - values.base;
@@ -187,11 +194,12 @@ export function spectrum(tools, modelUsage, claude, modelCache) {
         ? amount(Math.round(tokens / (active || 1))) + ' Token'
         : fmt(Math.round(sum(current.messages) / (active || 1))) + ' 条消息';
     const coverage = active ? [range, fmt(active) + ' 个活跃日', '活跃日均 ' + daily] : [range];
-    const rate = partial ? '—' : hitRate(current.input, current.cached);
+    const rate = partial ? '—' : hitRate(current.input - current.uncached, current.cached);
     const rateDetail =
       rate === '—'
         ? '缺少完整的缓存读取或输入记录'
-        : '缓存读取 ' + fmt(current.cached) + ' ÷ 总输入 ' + fmt(current.input) + ' = ' + rate;
+        : '缓存读取 ' + fmt(current.cached) + ' ÷ 总输入 ' + fmt(current.input - current.uncached) + ' = ' + rate +
+          (current.uncached ? '（Cursor 未记录缓存，不计入分母）' : '');
     const modelId = (name) => order.findIndex(([id]) => id === name);
     const split = (name, width) =>
       `<i data-model="${modelId(name)}" style="--tint:${color.get(name)};--size:${width}%" aria-hidden="true"></i>`;
@@ -229,7 +237,7 @@ export function spectrum(tools, modelUsage, claude, modelCache) {
         const detail = input
           ? '缓存命中率 ' + hit + '（' + fmt(read) + ' / ' + fmt(input) + '）'
           : '无完整缓存记录';
-        return `<li data-model="${modelId(name)}" style="--tint:${color.get(name)}" data-exact="${label} · ${fmt(value)} ${unit}${note} · ${detail}${breakdown}">
+        return `<li data-model="${modelId(name)}" style="--tint:${color.get(name)};--share:${count ? value / count : 0}" data-exact="${label} · ${fmt(value)} ${unit}${note} · ${detail}${breakdown}">
         <span class="model-name${name.length > 15 ? ' long' : ''}"><span class="full-model">${label}</span><span class="short-model" aria-hidden="true">${shortLabel}</span></span>
         <span class="model-amount">${byMessages ? fmt(value) : amount(value)}</span>
         <span class="model-ratio">${pct(value, count)}</span><span class="model-hit">${hit}</span></li>`;
@@ -277,7 +285,7 @@ export function spectrum(tools, modelUsage, claude, modelCache) {
     <div class="cache-foot" data-exact="按 Token 数计算。缓存读取量除以总输入量，分母已含缓存读取和写入，不含输出。缺少完整输入明细时显示「—」。">
       缓存命中率 = 缓存读取 Token ÷ 总输入 Token（含缓存读写）
     </div></section>`;
-  };
+  }
 }
 
 // Animate the full sweep on arrival, keeping filters fast and readable.

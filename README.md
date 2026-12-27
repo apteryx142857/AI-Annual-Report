@@ -1,6 +1,6 @@
 # AI Token Annual Report
 
-把 Codex 和 Claude Code 的一年做成一份可离线打开的中文交互报告。沿着太空航线，看看哪些月份最忙、常去哪几个工作区、Token 花在哪些模型上。还可以打开数据总览查找单段对话，或在最后一页保存海报。
+把 Codex、Claude Code 和 Cursor 的一年做成一份可离线打开的中文交互报告。沿着太空航线，看看哪些月份最忙、常去哪几个工作区、Token 花在哪些模型上。还可以打开数据总览查找单段对话，或在最后一页保存海报。
 
 [下载互动 Demo](docs/demo.html) · [Agent 写作指令](docs/AGENT_PROMPT.md) · [数据与隐私说明](PRIVACY.md)
 
@@ -16,14 +16,14 @@ Demo 的项目、设备、时间和用量均由固定种子的模拟器生成，
 python3 report.py
 ```
 
-打开 `output/report-年份.html`。默认统计本机当年的两种工具，八页报告全程离线，不消耗模型 Token。不会生成来信。已内置模板和素材，生成与浏览都无需启动服务器。若历史含 `.jsonl.zst`，推荐 Python 3.14 或更新版本。较旧的 Python 需先运行 `python3 -m pip install -r requirements.txt` 安装解压依赖。
+打开 `output/report-年份.html`。默认统计本机当年的三种工具，八页报告全程离线，不消耗模型 Token。不会生成来信。已内置模板和素材，生成与浏览都无需启动服务器。若历史含 `.jsonl.zst`，推荐 Python 3.14 或更新版本。较旧的 Python 需先运行 `python3 -m pip install -r requirements.txt` 安装解压依赖。
 
 | 想做什么 | 命令 |
 | --- | --- |
 | 先看模拟效果，不扫描本机 | `python3 report.py --demo` |
 | 指定年份和固定 UTC 偏移 | `python3 report.py --year 2025 --offset 8` |
-| 只看一种工具 | `python3 report.py --only codex` 或 `python3 report.py --only claude` |
-| 使用自定义数据目录 | `python3 report.py --codex-home ./codex-data --claude-home ./claude-data` |
+| 只看一种工具 | `python3 report.py --only codex`、`--only claude` 或 `--only cursor` |
+| 使用自定义数据目录 | `python3 report.py --codex-home ./codex-data --claude-home ./claude-data --cursor-home ./cursor-user` |
 | 显示末级目录名 | `python3 report.py --show-names -o output/personal.html` |
 | 仅显示已有会话标题 | `python3 report.py --show-session-names` |
 | 同时显示目录名和标题 | `python3 report.py --show-names --show-session-names` |
@@ -44,6 +44,9 @@ python3 report.py --year 2025 --offset 8 --device Laptop --only codex --export c
 
 # 或只导出 Claude Code
 python3 report.py --year 2025 --offset 8 --device Laptop --only claude --export claude.pack.json.gz
+
+# 或只导出 Cursor
+python3 report.py --year 2025 --offset 8 --device Laptop --only cursor --export cursor.pack.json.gz
 ```
 
 在汇总机器上，把复制来的文件路径放在命令后。路径中有空格时请加引号。
@@ -69,7 +72,7 @@ python3 report.py --year 2025 --offset 8 --show-names named.zip --letter output/
 
 - 各台机器请使用相同的 `--year` 和 `--offset`。默认使用本机当前 UTC 偏移，全年固定，不自动换算夏令时。
 - 导出支持 `.pack.json.gz`、`.zip`、`.tar.gz`、`.tgz` 和未压缩的 `.pack.json`。ZIP 与 TAR 中只含一份 `summary.pack.json`。不需要复制整个配置目录、凭证或原始对话。每台机器都用同一版脚本，避免格式差异。
-- 已有的 Codex 会话目录、单个 rollout 文件或含 rollout、精简包的 `.zip`、`.7z`、`.tar`、`.tar.gz`、`.tgz` 也能直接作为路径传入。一个原始会话压缩包视作一台设备。7z 只支持读取，需要系统能找到 libarchive。Claude Code 请在源机器上先导出精简包。
+- 已有的 Codex 会话目录、单个 rollout 文件或含 rollout、精简包的 `.zip`、`.7z`、`.tar`、`.tar.gz`、`.tgz` 也能直接作为路径传入。一个原始会话压缩包视作一台设备。7z 只支持读取，需要系统能找到 libarchive。Claude Code 和 Cursor 请在源机器上先导出精简包。
 - 每台设备使用一份最新导出。重复的 Codex 回合按用量较完整的一份统计，Claude Code 相同导出计一次，检测到无法拆分的部分重叠会停止合并。设备分项保留各自的活动，合并值已去重。
 - 默认使用工作区和会话代号。保留末级目录名时，导出和汇总都加 `--show-names`。保留会话标题时，两端都加 `--show-session-names`。已去掉的名称不能还原。精简包仍含行为统计，请仅在可信设备间传递。
 
@@ -91,6 +94,14 @@ python3 report.py --letter output/letter.txt -o output/with-letter.html
 打开报告后在「来信」一章点击信封。信纸展开，文字逐行浮现。可以点「显示全文」或滚动阅读。没有原始对话就无法据实写信，精简包只供统计。来自不同设备的原始材料需要分别授权。
 
 ![模拟演示中展开的信纸](docs/letter.webp)
+
+## Cursor 的数据来源
+
+Cursor 的对话和 Agent 记录保存在用户目录下的 SQLite 数据库 `globalStorage/state.vscdb`。默认位置为 macOS 的 `~/Library/Application Support/Cursor/User`、Windows 的 `%APPDATA%\Cursor\User` 和 Linux 的 `~/.config/Cursor/User`，也可用 `--cursor-home` 指定该目录或直接指定 `state.vscdb`。脚本以只读方式打开数据库，Cursor 正在运行导致无法读取时，会先复制到临时目录再读取，结束后删除副本。
+
+- 用户消息取自类型为用户的对话气泡，只读取时间、模型、用量计数和结构标记，不读取正文。子代理、并行多模型（Best-of-N）的副本和模拟消息不计。
+- 模型优先取消息上记录的模型，`auto`、`default` 等路由模式不视为模型，归入「未归属」。工作区取自对话记录的目录或 `workspaceStorage/*/workspace.json`。
+- Cursor 只记录输入与输出 Token，没有缓存读写，因此不参与缓存命中率。较新版本的 Cursor 不再在本地保存用量，此时只统计消息、活跃日、模型与工作区，「光谱」页的 Cursor 标签会直接显示消息数。
 
 ## 如何读图
 

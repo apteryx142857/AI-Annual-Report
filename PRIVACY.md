@@ -8,6 +8,7 @@
 | --- | --- | --- |
 | Codex | `$CODEX_HOME` 或 `~/.codex` 下的 `sessions`、`archived_sessions` | 读取 `rollout-*.jsonl` 和 `.jsonl.zst` 中的会话、消息、模型与 Token 计数 |
 | Claude Code | `$CLAUDE_CONFIG_DIR` 或 `~/.claude` 下的 `history.jsonl`、`projects/*/*.jsonl`、`stats-cache.json` | 匹配消息，按回复去重，核对历史模型统计 |
+| Cursor | `--cursor-home` 或系统默认的 Cursor `User` 目录下的 `globalStorage/state.vscdb`、`workspaceStorage/*/workspace.json` | 只读打开 SQLite，读取对话气泡的类型、时刻、模型、用量与结构标记，以及工作区目录。数据库被占用时复制到临时目录读取，结束后删除副本 |
 | 外部来源 | 命令行列出的文件或目录 | 读取精简包或 Codex 会话。加 `--no-local` 可跳过本机扫描 |
 
 普通统计模式只使用事件类型、标识、时刻、工具、用量和结构标记。JSONL 中元数据与正文可能位于同一行，解析器会在内存中解码整行，但不会提取对话文本、匹配正文关键词或生成话题分类。不会为此读取项目源码、Git 历史、SSH 密钥或登录配置。请不要把整个工具目录压缩后发给他人。目录中可能含凭证。优先在源机器使用 `--export`。

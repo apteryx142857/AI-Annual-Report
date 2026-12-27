@@ -9,6 +9,7 @@ from pathlib import Path
 
 import scan
 import scan_claude
+import scan_cursor
 from archives import PACKS, open_sources
 from build import render
 from demo import demo
@@ -18,7 +19,7 @@ from packs import clean_pack, device_label, export_file, read_packs
 def options():
     now = dt.datetime.now().astimezone()
     p = argparse.ArgumentParser(
-        description="本地生成 Codex 与 Claude Code 年报，默认离线。", allow_abbrev=False
+        description="本地生成 Codex、Claude Code 与 Cursor 年报，默认离线。", allow_abbrev=False
     )
     p.add_argument(
         "sources",
@@ -34,7 +35,9 @@ def options():
         help="固定 UTC 偏移（小时），默认本机当前偏移，例如 8 或 -5",
     )
     p.add_argument("--device", default="Local", help="本机别名，不使用主机名")
-    p.add_argument("--only", choices=["codex", "claude"], help="只统计一种工具")
+    p.add_argument(
+        "--only", choices=["codex", "claude", "cursor"], help="只统计一种工具"
+    )
     p.add_argument("--no-local", action="store_true", help="只读列出的来源，不扫描本机")
     p.add_argument(
         "--codex-home",
@@ -45,6 +48,11 @@ def options():
         "--claude-home",
         type=Path,
         help="指定 Claude Code 数据目录，默认 CLAUDE_CONFIG_DIR 或 ~/.claude",
+    )
+    p.add_argument(
+        "--cursor-home",
+        type=Path,
+        help="指定 Cursor 用户数据目录（含 globalStorage/state.vscdb），默认系统位置",
     )
     p.add_argument(
         "--show-names",
@@ -80,7 +88,13 @@ def options():
         args.year = now.astimezone(dt.timezone(dt.timedelta(hours=args.offset))).year
     if not 1000 <= args.year <= 9999:
         p.error("请指定四位数年份")
-    if args.demo and (args.sources or args.only or args.codex_home or args.claude_home):
+    if args.demo and (
+        args.sources
+        or args.only
+        or args.codex_home
+        or args.claude_home
+        or args.cursor_home
+    ):
         p.error("--demo 只使用内置合成数据，不能组合其他来源")
     if args.no_local and not (args.sources or args.demo):
         p.error("--no-local 需要指定来源")
@@ -91,11 +105,14 @@ def options():
     return args
 
 
+PRODUCTS = {"codex": "Codex", "claude": "Claude Code", "cursor": "Cursor"}
+
+
 def filtered(packs, only):
     return [
         p
         for p in packs
-        if (not only or (p["product"] == "Codex") == (only == "codex"))
+        if (not only or p["product"] == PRODUCTS[only])
         and any(row["msgs"] for row in p["rows"])
     ]
 
@@ -107,7 +124,7 @@ def inputs(args):
     local = device_label(args.device)
     packs = []
     if not args.no_local:
-        if args.only != "claude":
+        if args.only in (None, "codex"):
             home = args.codex_home or Path(os.environ.get("CODEX_HOME") or "~/.codex")
             packs.append(
                 scan.collect(
@@ -119,12 +136,24 @@ def inputs(args):
                     args.show_session_names,
                 )
             )
-        if args.only != "codex":
+        if args.only in (None, "claude"):
             home = args.claude_home or Path(
                 os.environ.get("CLAUDE_CONFIG_DIR") or "~/.claude"
             )
             packs.append(
                 scan_claude.collect(
+                    home.expanduser(),
+                    local,
+                    year,
+                    offset,
+                    names,
+                    args.show_session_names,
+                )
+            )
+        if args.only in (None, "cursor"):
+            home = args.cursor_home or scan_cursor.default_home()
+            packs.append(
+                scan_cursor.collect(
                     home.expanduser(),
                     local,
                     year,
@@ -143,7 +172,7 @@ def inputs(args):
                     imported.extend(
                         read_packs(root, year, offset, names, args.show_session_names)
                     )
-                elif args.only != "claude":
+                elif args.only in (None, "codex"):
                     imported.append(
                         scan.collect(
                             root,

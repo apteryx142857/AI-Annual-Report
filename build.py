@@ -6,7 +6,7 @@ from itertools import groupby
 from pathlib import Path
 
 from narrative import read_letter
-from packs import night_order, save
+from packs import PRODUCTS, night_order, save
 
 
 def group_aliases(rows):
@@ -39,12 +39,23 @@ def group_aliases(rows):
     return aliases
 
 
+# Products whose monthly model totals come from per-turn rows. Claude Code
+# supplies its own ledger instead.
+LEDGERS = {"Codex": "codex", "Cursor": "cursor"}
+
+
 def aggregate(packs, model_usage=None, model_cache=None):
-    """Keep per-thread usage, plus Codex monthly model totals. Claude supplies its own model ledger."""
+    """Keep per-thread usage, plus monthly model totals for each turn-based product.
+
+    ``model_usage`` and ``model_cache`` map ``codex``/``cursor`` to 12 months.
+    Cursor records no cache counters, so it never contributes to the cache map.
+    """
     if model_usage is not None:
-        model_usage[:] = [C.Counter() for _ in range(12)]
+        for name in LEDGERS.values():
+            model_usage[name] = [C.Counter() for _ in range(12)]
     if model_cache is not None:
-        model_cache[:] = [{} for _ in range(12)]
+        for name in LEDGERS.values():
+            model_cache[name] = [{} for _ in range(12)]
     totals = model_usage is not None or model_cache is not None
     models = {}
     multi = len({p["device"] for p in packs}) > 1
@@ -53,7 +64,7 @@ def aggregate(packs, model_usage=None, model_cache=None):
         if (p["year"], p["offset"]) != (packs[0]["year"], packs[0]["offset"]):
             raise ValueError("年份或时区不一致")
         product = p.get("product", "Codex")
-        if product not in ("Codex", "Claude Code"):
+        if product not in PRODUCTS:
             raise ValueError("无法辨认的会话来源")
         rows.extend(dict(r, device=p["device"], product=product) for r in p["rows"])
     aliases = group_aliases(rows)
@@ -76,7 +87,7 @@ def aggregate(packs, model_usage=None, model_cache=None):
             out["title"] = r["title"]
         for d, m, t, k in r["msgs"]:
             # Compare every device's model label, even for a repeated message.
-            if totals and r["product"] == "Codex":
+            if totals and r["product"] in LEDGERS:
                 name = (m or "").strip()
                 if (
                     name.lower() in ("", "unknown", "未知")
@@ -96,13 +107,14 @@ def aggregate(packs, model_usage=None, model_cache=None):
     for t, (_, key, days) in best.items():
         out = merged[owners.get(t, key)]
         for d, a in days.items():
-            if totals and out["msgs"] and out["product"] == "Codex":
+            ledger = LEDGERS.get(out["product"])
+            if totals and out["msgs"] and ledger:
                 # Charge the usage date, not the timestamp of the initial message.
                 month, model = int(d[:2]) - 1, models.get(t, "未归属")
                 if model_usage is not None:
-                    model_usage[month][model] += a[0] + a[2]
-                if model_cache is not None:
-                    counts = model_cache[month].setdefault(model, [0, 0])
+                    model_usage[ledger][month][model] += a[0] + a[2]
+                if model_cache is not None and ledger == "codex":
+                    counts = model_cache[ledger][month].setdefault(model, [0, 0])
                     counts[0] += a[0]  # Input already includes cached tokens.
                     counts[1] += a[1]
             for i, v in enumerate(a):
@@ -279,9 +291,9 @@ def render(packs, output, *, letter=None):
     template = template_file.read_text(encoding="utf-8")
     if template.count("__DATA__") != 1 or "modelCache, night, report]" not in template:
         raise ValueError("模板与程序不匹配，请运行 npm run build")
-    models, cache = [], {"codex": [], "claude": []}
+    models, cache = {}, {"claude": []}
     claude = claude_totals(packs, cache["claude"])
-    data = aggregate(packs, models, cache["codex"])
+    data = aggregate(packs, models, cache)
     options = {
         "year": packs[0]["year"],
         "offset": packs[0]["offset"],

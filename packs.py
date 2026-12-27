@@ -14,6 +14,7 @@ from scan import display_name, model_name
 
 MAX_BYTES = 128 * 1024 * 1024
 FORMAT = "ai-annual-report-v1"
+PRODUCTS = ("Codex", "Claude Code", "Cursor")
 
 
 def device_label(label):
@@ -160,7 +161,7 @@ def clean_pack(pack, year, offset, show_names, session_names=False):
             "精简包年份或时区不一致，请使用相同的 --year 和 --offset 重新导出或生成"
         )
     tool = pack.get("product", "Codex")
-    if tool not in ("Codex", "Claude Code"):
+    if tool not in PRODUCTS:
         raise ValueError("无法识别精简包的产品")
     result = {
         "product": tool,

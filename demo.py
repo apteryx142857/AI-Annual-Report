@@ -99,7 +99,53 @@ def demo(year, offset):
                             )
                             add(usage["modelCache"][month - 1], model, [inputs, read])
             packs.append(pack)
+    packs.append(cursor_demo(year, zone))
     return packs
+
+
+def cursor_demo(year, zone):
+    """A lighter Cursor log on the laptop. Its own seed keeps the other packs stable."""
+    rng = random.Random(9183)
+    rows = []
+    for month, intensity in enumerate((0, 1, 1, 2, 3, 4, 6, 5, 6, 8, 9, 7), 1):
+        length = calendar.monthrange(year, month)[1]
+        for i in range(intensity + rng.randrange(3)):
+            project = rng.choices(CURSOR_WORLD, weights=(6, 4, 3, 2))[0]
+            row = scan.new_row(f"fiction-cursor-{month}-{i}", project, True)
+            row["title"] = project + " · " + rng.choice(("重构", "组件", "样式", "测试", "调试"))
+            rows.append(row)
+            model = rng.choices(CURSOR_MODELS, weights=(7, 5, 3))[0]
+            first = rng.randint(1, length - 3)
+            for j in range(rng.randint(2, 18)):
+                key = f"{row['id']}-{j}"
+                when = dt.datetime(
+                    year,
+                    month,
+                    first + rng.randrange(3),
+                    round(rng.gauss(rng.choice((11, 15, 21)), 2)) % 24,
+                    rng.randrange(60),
+                    tzinfo=zone,
+                )
+                scan.record(row, when, model, key, key, "")
+                row["days"][scan.digest(key)] = {
+                    when.strftime("%m%d"): [
+                        rng.randint(20_000, 900_000),
+                        0,
+                        rng.randint(800, 16_000),
+                    ]
+                }
+    return {
+        "device": "Laptop",
+        "product": "Cursor",
+        "year": year,
+        "offset": zone.utcoffset(None).total_seconds() / 3600,
+        "rows": rows,
+        "synthetic": True,
+    }
+
+
+CURSOR_WORLD = ("纸船地图", "萤火虫图书馆", "月光琴房", "云朵邮局")
+CURSOR_MODELS = ("composer-1", "gpt-5", "claude-sonnet-4-5")
 
 
 # A fictional letter for the public showcase. Never used for a personal report.

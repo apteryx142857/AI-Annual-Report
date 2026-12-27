@@ -10,9 +10,18 @@ export const esc = (s) =>
     .replaceAll("'", '&#39;');
 export const amount = (n) =>
   n >= 1e8 ? (n / 1e8).toFixed(2) + ' 亿' : n >= 1e4 ? (n / 1e4).toFixed(1) + ' 万' : fmt(n);
+// Fixed per-product identity, shared by the galaxy, legends and tabs.
+export const PRODUCTS = {
+  Codex: { key: 'codex', kind: 1, color: '#81c6ff' },
+  'Claude Code': { key: 'claude', kind: 2, color: '#ff9e74' },
+  Cursor: { key: 'cursor', kind: 4, color: '#c3a6ff' },
+};
+export const MIXED = { kind: 3, color: '#ffe9a9' };
 function tool(name) {
   return {
     name,
+    ...PRODUCTS[name],
+    only: 0,
     days: new Map(),
     count: 0,
     usage: Array.from({ length: 12 }, () => ({ input: 0, cached: 0, output: 0, messages: new Map() })),
@@ -32,18 +41,20 @@ export function zoneLabel(offset) {
 export function compute(data, claude, modelUsage, { year, offset }) {
   const models = new Set([
     ...Object.keys(claude?.annual || {}),
-    ...modelUsage.flatMap((month) => Object.keys(month)),
+    ...Object.values(modelUsage)
+      .flat()
+      .flatMap((month) => Object.keys(month)),
   ]);
   const dates = new Map(),
     dirs = new Map(),
     hours = Array(24).fill(0),
     months = Array(12).fill(0),
-    codex = tool('Codex'),
-    cc = tool('Claude Code');
+    apps = Object.fromEntries(Object.keys(PRODUCTS).map((name) => [name, tool(name)])),
+    cc = apps['Claude Code'];
   let total = 0,
     count = 0;
   for (const [, w, , msgs, days, , , product] of data) {
-    const app = product === 'Claude Code' ? cc : codex;
+    const app = apps[product] || apps.Codex;
     app.count += msgs.length;
     if (!dirs.has(w)) dirs.set(w, new Set());
     for (const [d, model] of msgs) {
@@ -76,16 +87,17 @@ export function compute(data, claude, modelUsage, { year, offset }) {
     }
   }
   for (const placeholder of ['未归属', '未知', 'unknown', '<synthetic>']) models.delete(placeholder);
-  const tools = [codex, cc].filter((x) => x.count);
+  const tools = Object.values(apps).filter((x) => x.count);
   const productName = tools.map((x) => x.name).join(' × ');
-  const overlap = codex.days.size + cc.days.size - dates.size;
-  const daily = [...dates]
-      .sort()
-      .map(([day, n]) => [
-        day,
-        n,
-        tools.length === 1 ? 0 : codex.days.has(day) ? (cc.days.has(day) ? 3 : 1) : 2,
-      ]),
+  let overlap = 0;
+  // The third field colours a day's star: one product's own hue, or gold when
+  // several products shared the day. A single-product report keeps 0.
+  const daily = [...dates].sort().map(([day, n]) => {
+    const used = tools.filter((t) => t.days.has(day));
+    if (used.length > 1) overlap++;
+    else used[0].only++;
+    return [day, n, tools.length === 1 ? 0 : used.length > 1 ? MIXED.kind : used[0].kind];
+  }),
     areas = [...dirs].map(([d, s]) => [d, s.size]).sort((a, b) => b[1] - a[1]);
   const peak = [...daily].sort((a, b) => b[1] - a[1])[0];
   let c = 0,

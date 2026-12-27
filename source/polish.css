@@ -1,0 +1,441 @@
+/* Visual polish layer. Loaded last so it refines, rather than restructures,
+   the responsive rules above. Every panel is drawn with a pseudo-element so
+   no layout box changes size. */
+:root {
+  --glass: linear-gradient(158deg, #13254299 0%, #0a172d73 46%, #07112456 100%);
+  --glass-edge: #ffe4c21f;
+  --glass-shine: #ffffff12;
+  --warm: linear-gradient(180deg, #fffbf1 0%, #ffe6c2 42%, #ffbd7e 100%);
+  --cool-bar: linear-gradient(180deg, #a9e1ee 0%, #5d9fb6 72%, #3f7891 100%);
+  --hot-bar: linear-gradient(180deg, #fff0d4 0%, #ffc183 48%, #ff8f4c 100%);
+}
+
+/* ---------- Story panels ---------- */
+#voyage article { z-index: 0; }
+#voyage :is(main, .departing):not(.page5) article::before {
+  content: '';
+  position: absolute;
+  inset: -2.1em -2.5em -2.2em;
+  z-index: -1;
+  pointer-events: none;
+  border-radius: 28px;
+  background:
+    radial-gradient(120% 70% at 0% 0%, #ffbf8814, transparent 60%),
+    var(--glass);
+  border: 1px solid var(--glass-edge);
+  box-shadow:
+    inset 0 1px 0 var(--glass-shine),
+    inset 0 0 0 1px #0000,
+    0 40px 90px -30px #000a,
+    0 0 60px -20px #6fb4ff18;
+  backdrop-filter: blur(16px) saturate(135%);
+  -webkit-backdrop-filter: blur(16px) saturate(135%);
+}
+/* A warm hairline that fades along the panel's top edge. */
+#voyage :is(main, .departing):not(.page5) article::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  top: -2.1em;
+  left: -1em;
+  width: 62%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #ffd2a0b0 30%, transparent);
+}
+#voyage article { text-shadow: 0 1px 10px #0309174d; }
+
+/* ---------- Typography ---------- */
+#voyage article h2 {
+  background: linear-gradient(180deg, #ffffff 10%, #fff1dc 70%, #ffdcb4 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  text-shadow: none;
+  filter: drop-shadow(0 2px 12px #0309175e);
+}
+#voyage .figure,
+#voyage .usage-total {
+  background: var(--warm);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  text-shadow: none;
+  filter: drop-shadow(0 6px 26px #ff9f4a33);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+#voyage .figure small,
+#voyage .usage-total small {
+  -webkit-text-fill-color: #ffd9ae;
+  color: #ffd9ae;
+}
+#voyage article strong {
+  color: #ffd2a6;
+  background: linear-gradient(180deg, transparent 62%, #ff9d5a2b 62%);
+  padding: 0 0.08em;
+  border-radius: 2px;
+}
+
+/* ---------- Chapter kicker as a pill ---------- */
+#voyage main:not(.page5) .kicker,
+#voyage .departing:not(.page5) .kicker {
+  width: fit-content;
+  padding: 0.5em 1.05em 0.5em 0.85em;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #ffb57a1f, #ffb57a08);
+  border: 1px solid #ffc89a33;
+  box-shadow: inset 0 1px 0 #ffffff0d;
+  color: #ffd3a6;
+}
+#voyage .kicker .spark {
+  color: #ffd9a8;
+  text-shadow: 0 0 10px #ffb26c;
+}
+
+/* ---------- Bars (hours, device comparison) ---------- */
+#voyage .meter {
+  position: relative;
+  gap: 0;
+  border-bottom: 1px solid #c9dcf02e;
+}
+#voyage .meter i {
+  width: 58%;
+  border-radius: 5px 5px 1.5px 1.5px;
+  background: var(--cool-bar);
+  opacity: 0.62;
+  box-shadow: inset 0 1px 0 #ffffff40;
+  transition: opacity 0.25s, transform 0.25s, box-shadow 0.25s;
+}
+#voyage .meter button:hover i { opacity: 0.95; }
+#voyage .meter button[aria-pressed='true'] i {
+  background: var(--hot-bar);
+  opacity: 1;
+  box-shadow:
+    inset 0 1px 0 #fff8,
+    0 0 18px #ff9f4a80,
+    0 -4px 24px #ffc27a40;
+}
+#voyage .comparison button { border-bottom: 0; }
+
+/* ---------- Segmented controls ---------- */
+#voyage :is(.month-picker, .sourceSwitch) {
+  padding: 3px;
+  gap: 2px;
+  border-radius: 12px;
+  background: #0b1a3080;
+  border: 1px solid #cfe0ff1c;
+  box-shadow: inset 0 1px 2px #0006;
+}
+#voyage :is(.month-picker, .sourceSwitch) button {
+  border: 0;
+  border-radius: 9px;
+  color: #c9d6e8;
+  padding: 0.62em 0;
+}
+#voyage :is(.month-picker, .sourceSwitch) button:hover { background: #ffffff0d; }
+#voyage :is(.month-picker, .sourceSwitch) button[aria-pressed='true'] {
+  background: linear-gradient(180deg, #ffc08a3d, #ff9a5a1f);
+  border: 0;
+  color: #ffe2c0;
+  box-shadow:
+    inset 0 0 0 1px #ffc99a55,
+    0 4px 14px -4px #ff9a5a66;
+}
+#voyage .month-picker.cycling [aria-pressed='true']:after { inset: auto 22% 3px; border-radius: 2px; }
+
+/* ---------- Workspace ranking ---------- */
+#voyage .ports { counter-reset: port; }
+#voyage .ports button {
+  border-radius: 12px;
+  padding-inline: 0.7em;
+  margin-inline: -0.7em;
+  width: calc(100% + 1.4em);
+  gap: 14px;
+}
+#voyage .ports button::before {
+  counter-increment: port;
+  content: counter(port, decimal-leading-zero);
+  font: 500 0.78em var(--mono);
+  color: #8ea6c2;
+  min-width: 1.6em;
+}
+#voyage .ports button:hover { background: #ffffff0a; }
+#voyage .ports button[aria-pressed='true'] { background: linear-gradient(90deg, #ffae6c1f, #ffae6c05); }
+#voyage .ports button[aria-pressed='true']::before { color: #ffc690; }
+#voyage .ports button i {
+  height: 6px;
+  border-radius: 99px;
+  background: #d7e6ff14;
+  overflow: hidden;
+}
+#voyage .ports button i b,
+#voyage.tower-hover .ports button:not(.lit) i b {
+  border-radius: 99px;
+  background: linear-gradient(90deg, #4f8aa2, #a9d6e2);
+}
+#voyage .ports button[aria-pressed='true'] i b,
+#voyage .ports button.lit i b {
+  background: linear-gradient(90deg, #ff8d4c, #ffd7a8);
+  box-shadow: 0 0 12px #ff964e99;
+}
+#voyage .link {
+  border-bottom: 0;
+  padding: 0.62em 1.15em;
+  border-radius: 99px;
+  background: #ffbf880f;
+  border: 1px solid #ffc99a40;
+}
+#voyage .link:hover { background: #ffbf8826; color: #fff4e4; }
+
+/* Let controls use the full panel width instead of a fixed 448px column. */
+@media (min-aspect-ratio: 108/100) {
+  #voyage main:not(.page5) :is(.meter, .months, .ticks, .month-info, .rhythm, .ports, .device-picker),
+  #voyage .departing:not(.page5) :is(.meter, .months, .ticks, .month-info, .rhythm, .ports, .device-picker) {
+    width: 100%;
+    max-width: none;
+  }
+  #voyage .ports button { width: calc(100% + 1.4em); }
+  .page5 .distribution:not(.crowded) .model-list { max-height: calc(var(--entries) * 5.4vh); }
+}
+
+/* ---------- Notes and legends ---------- */
+#voyage .night-record {
+  padding: 0.85em 1.1em;
+  border-radius: 14px;
+  background: linear-gradient(110deg, #ffc58a14, #8fb8ff0a);
+  border: 1px solid #ffd5a52b;
+}
+#voyage .night-record:before { display: none; }
+#voyage .sky-key span {
+  padding: 0.38em 0.85em;
+  border-radius: 99px;
+  background: #ffffff08;
+  border: 1px solid color-mix(in srgb, var(--star) 34%, transparent);
+}
+#voyage .annotation {
+  width: fit-content;
+  padding: 0.45em 0.95em;
+  border-radius: 99px;
+  background: #ffffff08;
+  border: 1px solid #ffffff14;
+}
+#voyage .rhythm-grid i { border-radius: 2px; }
+#voyage .rhythm-grid i.is-current { box-shadow: 0 0 6px #ffce8d40, inset 0 0 0 0.6px #ffe0ad80; }
+
+/* ---------- Cover and ending ---------- */
+.cover-tools {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 2.1vh;
+  font: 500 clamp(11px, 1.35vh, 14px) var(--sans);
+  letter-spacing: 0.06em;
+  color: #e9eef6;
+}
+.cover-tools span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55em;
+  padding: 0.42em 0.95em;
+  border-radius: 99px;
+  background: #0a162b66;
+  border: 1px solid color-mix(in srgb, var(--tool) 40%, transparent);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+.cover-tools span::before,
+.tool-tabs button[style*='--tool'] .tab-name::before {
+  content: '';
+  width: 0.55em;
+  height: 0.55em;
+  border-radius: 50%;
+  background: var(--tool);
+  box-shadow: 0 0 0.8em var(--tool);
+  flex: none;
+}
+.tool-tabs .tab-name { display: inline-flex; align-items: center; gap: 0.5em; white-space: nowrap; }
+.ending-stats {
+  display: inline-flex;
+  margin-top: 2.6vh;
+  border-radius: 18px;
+  background: var(--glass);
+  border: 1px solid var(--glass-edge);
+  box-shadow: inset 0 1px 0 var(--glass-shine), 0 24px 60px -24px #000c;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+.ending-stats div {
+  padding: 1.1vh clamp(16px, 2.4vw, 38px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.3vh;
+}
+.ending-stats div + div { border-left: 1px solid #ffe4c21a; }
+.ending-stats b {
+  font: 400 clamp(22px, min(2.6vw, 4.2vh), 44px) / 1.1 var(--serif);
+  background: var(--warm);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  font-variant-numeric: lining-nums;
+}
+.ending-stats span { font: 400 clamp(11px, 1.3vh, 14px) var(--sans); color: #c6d3e4; letter-spacing: 0.1em; }
+
+/* ---------- Primary buttons ---------- */
+#voyage .ivory {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  box-shadow:
+    0 10px 34px #10070a70,
+    0 0 0 1px #fff4cf,
+    0 0 46px #ffc48533;
+}
+#voyage .ivory::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(110deg, transparent 30%, #ffffffb0 50%, transparent 70%);
+  transform: translateX(-130%);
+  transition: transform 0.9s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+#voyage .ivory:hover::after { transform: translateX(130%); }
+@media (prefers-reduced-motion: no-preference) {
+  .page0 .ivory { animation: ignite 3.2s ease-in-out 2.4s infinite; }
+  @keyframes ignite {
+    0%, 100% { box-shadow: 0 10px 34px #10070a70, 0 0 0 1px #fff4cf, 0 0 46px #ffc48533; }
+    50% { box-shadow: 0 10px 34px #10070a70, 0 0 0 1px #fff4cf, 0 0 70px #ffb46e80; }
+  }
+}
+
+/* ---------- Chrome: header, footer, rail, progress ---------- */
+@media (min-width: 761px) {
+  #voyage .audio-controls,
+  #voyage #auto {
+    height: 39px;
+    padding: 0 14px;
+    border-radius: 30px;
+    border: 1px solid #f5efdd2e;
+    background: #04112659;
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+  }
+  #voyage #auto { gap: 7px; }
+  #voyage #auto:hover { background: #f9f5e914; }
+}
+#voyage #explore {
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  background: linear-gradient(120deg, #ffbf881a, #04112659 60%);
+  border-color: #ffd3a466;
+}
+#voyage #explore:hover { box-shadow: 0 0 24px #ffb26c33; }
+#voyage footer button {
+  background: #08142a73;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+#voyage footer button:not(:disabled):hover { box-shadow: 0 0 20px #ffc08a40; }
+#track i {
+  background: linear-gradient(90deg, #ffb06a, #ffe2b4);
+  box-shadow: 0 0 12px #ffb46e;
+}
+@media (min-aspect-ratio: 108/100) and (min-width: 1000px) {
+  #voyage:not([data-scene='5']) #rail button[aria-current='step'] span {
+    opacity: 0.9;
+    transform: none;
+    color: #ffd8ad;
+    letter-spacing: 0.12em;
+  }
+}
+
+/* ---------- Spectrum page ---------- */
+#voyage .page5 section {
+  position: relative;
+  z-index: 0;
+  padding: clamp(14px, 2.6vh, 34px) clamp(16px, 2vw, 36px);
+}
+#voyage .page5 section::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  border-radius: 24px;
+  background: var(--glass);
+  border: 1px solid var(--glass-edge);
+  box-shadow: inset 0 1px 0 var(--glass-shine), 0 40px 90px -36px #000b;
+  backdrop-filter: blur(16px) saturate(130%);
+  -webkit-backdrop-filter: blur(16px) saturate(130%);
+}
+.page5 .distribution .cache-foot { margin-top: auto; padding-top: 1.25vh; }
+.page5 .model-list li { border-bottom: 0 !important; }
+.page5 .model-list li::after {
+  content: '';
+  position: absolute;
+  left: 1.46em;
+  right: 0;
+  bottom: 0;
+  height: 1px;
+  background: #d0dfff12;
+}
+.page5 .model-list li::before {
+  content: '';
+  position: absolute;
+  left: 1.46em;
+  bottom: 0;
+  height: 2px;
+  z-index: 1;
+  width: calc((100% - 1.46em) * var(--share, 0));
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--tint), transparent);
+  opacity: 0.75;
+}
+.page5 .share-strip { height: 0.95em; border-radius: 99px; box-shadow: inset 0 1px 2px #0007; }
+.page5 .share-strip i:first-child { border-radius: 99px 0 0 99px; }
+.page5 .month-column .bar-slices { border-radius: 6px 6px 1px 1px; }
+#voyage .tool-tabs { gap: 0.4em; }
+#voyage .tool-tabs button {
+  flex: 1 1 0;
+  min-width: 0;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.2em;
+  border-radius: 10px 10px 0 0;
+  padding: 0.35em 0.6em 0.7em;
+}
+#voyage .tool-tabs button small { font-size: 0.86em; opacity: 0.75; white-space: nowrap; }
+#voyage .tool-tabs button[style*='--tool'] small { padding-left: 1.05em; }
+#voyage .tool-tabs button[aria-pressed='true'] { background: linear-gradient(180deg, transparent, #ffb67a14); }
+#voyage .usage-switch,
+#voyage .annual { background: #0b1a3066; }
+@media (max-aspect-ratio: 108/100) {
+  #voyage :is(main, .departing):not(.page5) article::before { inset: -1.2em -1.3em; border-radius: 20px; }
+  #voyage :is(main, .departing):not(.page5) article::after { top: -1.2em; }
+  #voyage .page5 section { padding: 1.2vh 3.4vw; }
+  #voyage .page5 section::before { inset: -0.4vh -2.4vw; border-radius: 16px; }
+  #voyage .ports button { padding-inline: 0.5em; margin-inline: -0.5em; width: calc(100% + 1em); }
+  .ending-stats div { padding: 0.9vh 4vw; }
+}
+.tool-tabs .tab-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 520px), (min-aspect-ratio: 108/100) and (max-width: 860px) {
+  #voyage .tool-tabs { gap: 0.2em; }
+  #voyage .tool-tabs button { padding: 0.3em 0.3em 0.6em; }
+  #voyage .tool-tabs .tab-name { display: block; font-size: 0.92em; letter-spacing: -0.02em; }
+  #voyage .tool-tabs .tab-name::before { display: none; }
+  #voyage .tool-tabs button[style*='--tool'] small { padding-left: 0; }
+  #voyage .tool-tabs button[style*='--tool'] { box-shadow: inset 0 2px 0 -1px color-mix(in srgb, var(--tool) 70%, transparent); }
+}
+@media (max-height: 550px) and (min-aspect-ratio: 108/100) {
+  #voyage :is(main, .departing):not(.page5) article::before { inset: -1.2em -1.6em; border-radius: 18px; }
+  #voyage :is(main, .departing):not(.page5) article::after { top: -1.2em; }
+  .cover-tools { margin-top: 1vh; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  #voyage :is(main, .departing) article::before,
+  #voyage .page5 section::before,
+  .ending-stats { backdrop-filter: none; background: #0b1730f0; }
+}

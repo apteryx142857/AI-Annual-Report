@@ -12,7 +12,7 @@ const result = await build({
   target: 'es2020',
 });
 const html = read('source/layout.html')
-  .replace('/*CSS*/', () => read('source/style.css') + '\n' + read('source/usage.css') + '\n' + read('source/letter.css'))
+  .replace('/*CSS*/', () => read('source/style.css') + '\n' + read('source/usage.css') + '\n' + read('source/letter.css') + '\n' + read('source/polish.css'))
   .replace('/*JS*/', () => result.outputFiles[0].text.replaceAll('</script', '<\\/script'))
   .replace('<!--LICENSE-->', () => '<!-- Three.js\n' + read('node_modules/three/LICENSE') + '-->');
 fs.writeFileSync('template.html', html.replace(/[ \t]+$/gm, ''));
