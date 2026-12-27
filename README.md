@@ -56,6 +56,17 @@ python3 report.py --year 2025 --offset 8 --device Desktop ./laptop.tar.gz
 python3 report.py --year 2025 --offset 8 --no-local ./laptop.tar.gz ./workstation.zip
 ```
 
+如果想看工作区目录名，同时保留匿名的会话标题，请在**导出和汇总两端**都使用 `--show-names`。以下两份报告使用同一份带目录名的精简包。最后一条命令还需要一封已写好的信。
+
+```sh
+# 源机器
+python3 report.py --year 2025 --offset 8 --device Laptop --show-names --export named.zip
+
+# 汇总机器，合并本机和 Laptop
+python3 report.py --year 2025 --offset 8 --show-names named.zip -o output/script.html
+python3 report.py --year 2025 --offset 8 --show-names named.zip --letter output/letter.txt -o output/with-letter.html
+```
+
 - 各台机器请使用相同的 `--year` 和 `--offset`。默认使用本机当前 UTC 偏移，全年固定，不自动换算夏令时。
 - 导出支持 `.pack.json.gz`、`.zip`、`.tar.gz`、`.tgz` 和未压缩的 `.pack.json`。ZIP 与 TAR 中只含一份 `summary.pack.json`。不需要复制整个配置目录、凭证或原始对话。每台机器都用同一版脚本，避免格式差异。
 - 已有的 Codex 会话目录、单个 rollout 文件或含 rollout、精简包的 `.zip`、`.7z`、`.tar`、`.tar.gz`、`.tgz` 也能直接作为路径传入。一个原始会话压缩包视作一台设备。7z 只支持读取，需要系统能找到 libarchive。Claude Code 请在源机器上先导出精简包。

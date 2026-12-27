@@ -9,6 +9,7 @@ import { soundtrack } from './sound';
 import { compute, fmt, pad, esc, dateText } from './stats';
 import { openExplorer } from '../explorer';
 import { poster } from './poster';
+import { devicePicker, bindDevicePicker } from './devices';
 const $ = (id) => document.getElementById(id),
   s = compute(data, claude, modelUsage, report),
   usage = spectrum(s.tools, modelUsage, claude, modelCache),
@@ -16,6 +17,7 @@ const $ = (id) => document.getElementById(id),
 const chapters = ['发射', '星群', '时钟', '航迹', '空间站', '光谱', '卫星', '来信', '抵达'];
 const last = chapters.length - 1,
   letter = chapters.indexOf('来信'),
+  destinations = { '#devices': chapters.indexOf('卫星'), '#workspaces': chapters.indexOf('空间站') },
   spectrumPage = chapters.indexOf('光谱'),
   calendar = chapters.indexOf('航迹'),
   firstMonth = s.months[10] ? 10 : s.peakMonth;
@@ -35,7 +37,7 @@ const right = svg('M3 12h17M14 5l7 7-7 7'),
   mini = svg('M5 12h14m-5-5 5 5-5 5', 18),
   star = '<span class="spark">✦</span>';
 const paired = s.tools.length > 1;
-let index = location.hash === '#letter' && note ? letter : ['#usage', '#usage-claude'].includes(location.hash) ? spectrumPage : 0,
+let index = location.hash === '#letter' && note ? letter : ['#usage', '#usage-claude'].includes(location.hash) ? spectrumPage : destinations[location.hash] ?? 0,
   month = firstMonth,
   hour = s.peakHour,
   monthsPaused = false,
@@ -88,18 +90,8 @@ function satellites() {
   const [, threads, months] = logs[source];
   const peak = months.indexOf(Math.max(...months)),
     m = pickedMonth < 0 ? peak : pickedMonth;
-  const switcher = logs
-    .map(
-      ([name], i) =>
-        `<button data-fn="source" data-n="${i}" aria-pressed="${source === i}" title="${esc(name)}"><span>${esc(name)}</span></button>`,
-    )
-    .join('');
-  const selector =
-    logs.length > 4
-      ? `<select class="source-select" aria-label="选择设备">${logs.map(([name], i) => `<option value="${i}" ${source === i ? 'selected' : ''}>${esc(name)}</option>`).join('')}</select>`
-      : `<div class="months sourceSwitch" role="group" aria-label="设备日志">${switcher}</div>`;
   return `${kicker('卫星 · 设备日志')}<h2>沿途留下的记录</h2>
- ${selector}
+ ${devicePicker(logs, source)}
  <p>${fmt(threads)} 段对话　·　<strong>${fmt(sum(months))}</strong> 条消息</p>
  <div class="meter comparison" role="group" aria-label="每月消息数，点选月份进行对比">${bars('compare', months, m)}</div>`;
 }
@@ -403,20 +395,14 @@ $('page').addEventListener('pointerout', (e) => {
   const wall = e.target.closest('.rhythm');
   if (wall && !wall.contains(e.relatedTarget)) wall.classList.remove('reading');
 });
-$('page').addEventListener('change', (e) => {
-  if (!e.target.matches('.source-select')) return;
-  setAuto(false);
-  source = Number(e.target.value);
-  paint(true);
-  $('page').querySelector('.source-select').focus();
-  scene?.render();
-});
+const toggleDevices = bindDevicePicker($('page'));
 $('page').addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (!b) return;
   const fn = b.dataset.fn,
     n = +b.dataset.n;
   setAuto(false);
+  if (fn === 'devices') return toggleDevices(b);
   if (fn === 'cacheToggle') {
     const section = $('page').querySelector('.distribution');
     showCache = section.classList.toggle('show-cache');
@@ -464,7 +450,9 @@ $('page').addEventListener('click', (e) => {
         easing: 'ease-in-out',
       }),
     );
-  if (focus)
+  if (fn === 'source' && b.getAttribute('role') === 'menuitemradio')
+    $('page').querySelector('[data-fn="devices"]').focus({ preventScroll: true });
+  else if (focus)
     $('page')
       .querySelector('[data-fn="' + fn + '"]' + (Number.isFinite(n) ? '[data-n="' + n + '"]' : ''))
       .focus();
@@ -476,7 +464,7 @@ let wheelAt = 0,
 window.addEventListener(
   'wheel',
   (e) => {
-    if (paused || e.ctrlKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+    if (paused || e.ctrlKey || $('page').querySelector('.device-menu:not([hidden])') || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
     const now = performance.now(),
       dt = now - prevAt;
     prevAt = now;
@@ -492,7 +480,7 @@ window.addEventListener(
   { passive: true },
 );
 window.addEventListener('keydown', (e) => {
-  if (paused || e.repeat || e.altKey || e.metaKey || e.ctrlKey || e.target.tagName === 'SELECT') return;
+  if (paused || e.defaultPrevented || e.repeat || e.altKey || e.metaKey || e.ctrlKey || e.target.tagName === 'SELECT') return;
   if (e.code === 'Space' && document.activeElement.tagName !== 'BUTTON') {
     e.preventDefault();
     setAuto(!automatic);
@@ -502,7 +490,7 @@ window.addEventListener('keydown', (e) => {
   if (['ArrowLeft', 'ArrowUp', 'PageUp'].includes(e.key)) move(index - 1, true);
   if (['ArrowRight', 'ArrowDown', 'PageDown'].includes(e.key)) move(index + 1, true);
 });
-$('voyage').addEventListener('touchstart', (e) => (touch = e.touches.length === 1 ? e.touches[0] : null), {
+$('voyage').addEventListener('touchstart', (e) => (touch = e.touches.length === 1 && !e.target.closest('.device-picker') ? e.touches[0] : null), {
   passive: true,
 });
 $('voyage').addEventListener('touchend', (e) => {
@@ -552,6 +540,7 @@ try {
 }
 move(index);
 window.addEventListener('hashchange', () => {
+  if (destinations[location.hash] != null) move(destinations[location.hash], true);
   if (location.hash === '#letter' && note) move(letter, true);
   if (['#usage', '#usage-claude'].includes(location.hash)) {
     usageMonth = -1;

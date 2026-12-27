@@ -183,6 +183,21 @@ class ReportCLITest(unittest.TestCase):
     def test_session_directory(self):
         self.generate(self.sessions)
 
+    def test_missing_workspace_names_warn_only_when_requested(self):
+        self.export()
+        common = ("--year", 2024, "--offset", 8, "--no-local", self.pack, "-o", self.output)
+        self.assertNotIn("--show-names", self.cli(*common))
+        log = self.cli(*common, "--show-names")
+        self.assertIn("--show-names", log)
+        self.assertIn("重新导出", log)
+        self.assert_private(log + self.output.read_text(encoding="utf-8"))
+        self.cli(
+            "--year", 2024, "--offset", 8, "--codex-home", self.home,
+            "--only", "codex", "--show-names", "--export", self.pack,
+        )
+        self.assertNotIn("重新导出", self.cli(*common, "--show-names"))
+        self.assertIn(WORKSPACE, self.output.read_text(encoding="utf-8"))
+
     def test_mixed_archives_and_shared_threads(self):
         first, second = self.root / "first.zip", self.root / "second.tar.gz"
         with zipfile.ZipFile(first, "w", zipfile.ZIP_DEFLATED) as archive:

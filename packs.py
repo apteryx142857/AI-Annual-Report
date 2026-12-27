@@ -5,6 +5,7 @@ import gzip
 import json
 import os
 import re
+import sys
 import tempfile
 from pathlib import Path
 
@@ -192,7 +193,16 @@ def read_packs(path, year, offset, show_names, session_names=False):
         entries = doc["packs"] if doc.get("format") == FORMAT else [doc]
         if not isinstance(entries, list) or not entries:
             raise ValueError("精简包为空")
-        return [clean_pack(p, year, offset, show_names, session_names) for p in entries]
+        packs = [clean_pack(p, year, offset, show_names, session_names) for p in entries]
+        if show_names and any(
+            not row.get("name") for pack in entries for row in pack["rows"]
+        ):
+            print(
+                "精简包中有工作区未保留目录名，仍将显示代号。"
+                "如需显示目录名，请在源机器用 --show-names 重新导出，汇总时也加上该选项。",
+                file=sys.stderr,
+            )
+        return packs
     except (
         KeyError,
         IndexError,
