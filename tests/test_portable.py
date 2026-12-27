@@ -163,7 +163,7 @@ class PortableTest(unittest.TestCase):
         )
         self.assertTrue(all("late" in row for row in codex["rows"]))
 
-    def test_names_require_opt_in_and_never_export_paths(self):
+    def test_export_api_names_require_opt_in_and_never_export_paths(self):
         path = self.root / "named.tgz"
         self.packs[0]["rows"][0]["name"] = CWD
         export_file(path, self.packs, show_names=True)
@@ -255,6 +255,16 @@ class PortableTest(unittest.TestCase):
             with self.subTest(suffix=suffix):
                 path = self.root / ("transfer" + suffix)
                 cli("--export", path)
+                raw = self.contents(path)
+                self.assertNotIn(b"not-public", raw)
+                exported = json.loads(raw)["packs"]
+                self.assertEqual(
+                    {p["product"] for p in exported}, {"Codex", "Claude Code"}
+                )
+                for pack in exported:
+                    self.assertEqual(
+                        {row["name"] for row in pack["rows"]}, {"hidden-workspace"}
+                    )
                 target = self.root / "from-archive.html"
                 cli("--no-local", str(path), "-o", target)
                 self.assertEqual(direct.read_bytes(), target.read_bytes())

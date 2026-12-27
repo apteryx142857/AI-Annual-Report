@@ -49,7 +49,7 @@ function orbiter(c, x, y, size, roll, halo) {
   c.restore();
 }
 
-export function drawBackdrop(canvas, year, chapter = 0) {
+export function drawBackdrop(canvas, year, chapter = 0, paintYear = drawYear) {
   const c = canvas.getContext('2d');
   const w = canvas.width,
     h = canvas.height;
@@ -130,7 +130,7 @@ export function drawBackdrop(canvas, year, chapter = 0) {
     }
   }
   if (chapter === 0) {
-    drawYear(c, year, w, h, 0.52);
+    paintYear(c, year, w, h, 0.52);
   }
   if (chapter !== 5) {
     const roll = [0.16, 0.6, -0.54, 0.94, 0.38, 0, -0.33, 0.71, 1.06][chapter];

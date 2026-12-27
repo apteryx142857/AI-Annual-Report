@@ -11,9 +11,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-import scan_cursor  # noqa: E402
-from build import aggregate  # noqa: E402
-from packs import clean_pack, export_file, read_packs  # noqa: E402
+import scan_cursor
+from build import aggregate
+from packs import clean_pack, export_file, read_packs
 
 SECRET = "private-cursor-prompt-5e1f"
 FOLDER = "private-cursor-folder-5e1f"
@@ -138,16 +138,22 @@ class CursorScanner(unittest.TestCase):
     def test_cli_only_cursor(self):
         output = self.root / "report.html"
         env = {"HOME": str(self.root), "PATH": "/usr/bin:/bin"}
-        result = subprocess.run(
-            [sys.executable, "-B", str(ROOT / "report.py"), "--year", "2024", "--offset", "8",
-             "--only", "cursor", "--cursor-home", str(self.user), "-o", str(output)],
-            capture_output=True, text=True, env=env, cwd=ROOT,
-        )
-        self.assertEqual(result.returncode, 0, result.stderr)
-        html = output.read_text(encoding="utf-8")
-        self.assertIn('"Cursor"', html)
-        self.assertNotIn(SECRET, html)
-        self.assertNotIn(FOLDER, html)
+        args = [
+            sys.executable, "-B", str(ROOT / "report.py"), "--year", "2024", "--offset", "8",
+            "--only", "cursor", "--cursor-home", str(self.user), "-o", str(output),
+        ]
+        for flags in ([], ["--no-show-names"]):
+            with self.subTest(flags=flags):
+                result = subprocess.run(
+                    [*args, *flags], capture_output=True, text=True, env=env, cwd=ROOT, check=False
+                )
+                self.assertEqual(result.returncode, 0, result.stderr)
+                html = output.read_text(encoding="utf-8")
+                self.assertIn('"Cursor"', html)
+                self.assertNotIn(SECRET, html)
+                self.assertNotIn("Cursor title", html)
+                self.assertNotIn("/home/someone", html)
+                self.assertEqual(FOLDER in html, not flags)
 
 
 if __name__ == "__main__":

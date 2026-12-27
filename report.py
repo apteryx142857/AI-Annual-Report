@@ -57,8 +57,9 @@ def options():
     p.add_argument(
         "--show-names",
         "--show-workspace-names",
-        action="store_true",
-        help="在本地报告或导出包中保留末级目录名（默认使用代号）",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="报告和导出包默认保留末级目录名，用 --no-show-names 改为工作区代号",
     )
     p.add_argument(
         "--show-session-names",
@@ -120,7 +121,17 @@ def filtered(packs, only):
 def inputs(args):
     year, offset, names = args.year, args.offset, args.show_names
     if args.demo:
-        return demo(year, offset)
+        sample = demo(year, offset)
+        if names:
+            return sample
+        # Synthetic titles also contain the workspace name.
+        return [
+            dict(
+                clean_pack(p, year, offset, names, args.show_session_names),
+                synthetic=True,
+            )
+            for p in sample
+        ]
     local = device_label(args.device)
     packs = []
     if not args.no_local:

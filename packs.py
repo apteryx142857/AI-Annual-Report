@@ -200,7 +200,7 @@ def read_packs(path, year, offset, show_names, session_names=False):
         ):
             print(
                 "精简包中有工作区未保留目录名，仍将显示代号。"
-                "如需显示目录名，请在源机器用 --show-names 重新导出，汇总时也加上该选项。",
+                "如需显示目录名，请在源机器重新导出，导出和汇总时均不要使用 --no-show-names。",
                 file=sys.stderr,
             )
         return packs

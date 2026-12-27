@@ -1,6 +1,29 @@
 import { amount, fmt } from './stats';
-import { drawBackdrop, drawYear } from './backdrop';
+import { drawBackdrop } from './backdrop';
 import background from './art/poster.webp';
+
+const serif = 'Baskerville, "Times New Roman", "Songti SC", STSong, serif';
+
+function warmInk(ctx, top, bottom) {
+  const gradient = ctx.createLinearGradient(0, top, 0, bottom);
+  gradient.addColorStop(0, '#fffcec');
+  gradient.addColorStop(0.6, '#ffebc5');
+  gradient.addColorStop(1, '#ffc383');
+  return gradient;
+}
+
+function posterYear(ctx, year, w, h, baseline) {
+  const size = w / 3;
+  const tracking = size * 0.04;
+  const y = h * baseline;
+  ctx.save();
+  ctx.font = size + 'px ' + serif;
+  ctx.textAlign = 'center';
+  ctx.letterSpacing = tracking + 'px';
+  ctx.fillStyle = warmInk(ctx, y - size * 0.7, y);
+  ctx.fillText(String(year), (w + tracking) / 2, y, w * 0.88);
+  ctx.restore();
+}
 
 // Only aggregate figures belong on the shareable card.
 export async function poster(stats) {
@@ -9,7 +32,6 @@ export async function poster(stats) {
   c.height = 2160;
   const x = c.getContext('2d');
   const mid = c.width / 2;
-  const serif = 'Baskerville, "Times New Roman", "Songti SC", STSong, serif';
   const sans = '-apple-system, "PingFang SC", "Microsoft YaHei", sans-serif';
   const gold = '#ffd6a7';
   const paper = '#fff6e6';
@@ -19,9 +41,9 @@ export async function poster(stats) {
   try {
     await photo.decode();
     x.drawImage(photo, 0, 0, c.width, c.height);
-    drawYear(x, stats.year, c.width, c.height, 0.482);
+    posterYear(x, stats.year, c.width, c.height, 0.482);
   } catch {
-    drawBackdrop(c, stats.year);
+    drawBackdrop(c, stats.year, 0, posterYear);
   }
 
   const shade = x.createLinearGradient(0, 0, 0, c.height);
@@ -68,10 +90,7 @@ export async function poster(stats) {
   x.letterSpacing = '0px';
   const unitWidth = unit ? x.measureText(unit).width : 0;
   const gap = unit ? 18 : 0;
-  const gradient = x.createLinearGradient(0, 365, 0, 538);
-  gradient.addColorStop(0, '#fffcec');
-  gradient.addColorStop(0.6, '#ffebc5');
-  gradient.addColorStop(1, '#ffc383');
+  const gradient = warmInk(x, 365, 538);
   x.save();
   x.shadowColor = '#fca44a40';
   x.shadowBlur = 30;

@@ -115,11 +115,12 @@ class ReportCLITest(unittest.TestCase):
             self.assertNotEqual(result.returncode, 0, log)
         return log
 
-    def assert_private(self, text):
+    def assert_private(self, text, *, named=False):
+        if not named:
+            self.assertFalse(WORKSPACE in text, "发现未隐藏的工作区名")
         for marker in (
             PROMPT,
             FILENAME,
-            WORKSPACE,
             str(self.workspace),
             "synthetic-private-thread-",
             "synthetic-private-turn-",
@@ -140,7 +141,7 @@ class ReportCLITest(unittest.TestCase):
             *sources,
         )
         html = self.output.read_text(encoding="utf-8")
-        self.assert_private(html)
+        self.assert_private(html, named=True)
         self.assertNotRegex(
             html, r'(?i)<(?:script|img|link)\b[^>]*\b(?:src|href)=["\']https?://'
         )
@@ -152,13 +153,14 @@ class ReportCLITest(unittest.TestCase):
         self.assertEqual(len(data), n)
         self.assertEqual(len({row[0] for row in data}), n)
         for row in data:
+            self.assertEqual(row[1].split(" · ")[0], WORKSPACE)
             self.assertEqual(sum(count for _, _, count in row[3]), 2)
             self.assertEqual(
                 {(stamp, model) for stamp, model, _ in row[3]}, {("010100", MODEL)}
             )
             self.assertEqual(row[4], {"0101": [100, 40, 14]})
 
-    def export(self):
+    def export(self, *, named=True):
         self.cli(
             "--year",
             2024,
@@ -170,6 +172,7 @@ class ReportCLITest(unittest.TestCase):
             "codex",
             "--codex-home",
             self.home,
+            *([] if named else ["--no-show-names"]),
             "--export",
             self.pack,
         )
@@ -177,26 +180,37 @@ class ReportCLITest(unittest.TestCase):
         self.assertFalse(list(self.root.glob("*.html")), "只导出精简包时不应生成 HTML")
         with gzip.open(self.pack, "rt", encoding="utf-8") as f:
             raw = f.read()
-        self.assert_private(raw)
-        self.assertIn("Laptop", json.dumps(json.loads(raw)))
+        self.assert_private(raw, named=named)
+        (pack,) = json.loads(raw)["packs"]
+        self.assertEqual(pack["device"], "Laptop")
+        (row,) = pack["rows"]
+        if named:
+            self.assertEqual(row["name"], WORKSPACE)
+        else:
+            self.assertNotIn("name", row)
 
     def test_session_directory(self):
         self.generate(self.sessions)
 
-    def test_missing_workspace_names_warn_only_when_requested(self):
+    def import_anonymously(self, *flags):
+        common = ("--year", 2024, "--offset", 8, "--no-local", self.pack)
+        log = self.cli(*common, *flags, "-o", self.output)
+        html = self.output.read_text(encoding="utf-8")
+        self.assert_private(log + html)
+        payload, _ = json.JSONDecoder().raw_decode(html, PAYLOAD.search(html).end())
+        self.assertRegex(payload[0][0][1], r"^工作区 [0-9a-f]{5}$")
+        return log
+
+    def test_hide_names_on_import_of_named_pack(self):
         self.export()
-        common = ("--year", 2024, "--offset", 8, "--no-local", self.pack, "-o", self.output)
-        self.assertNotIn("--show-names", self.cli(*common))
-        log = self.cli(*common, "--show-names")
-        self.assertIn("--show-names", log)
-        self.assertIn("重新导出", log)
-        self.assert_private(log + self.output.read_text(encoding="utf-8"))
-        self.cli(
-            "--year", 2024, "--offset", 8, "--codex-home", self.home,
-            "--only", "codex", "--show-names", "--export", self.pack,
-        )
-        self.assertNotIn("重新导出", self.cli(*common, "--show-names"))
-        self.assertIn(WORKSPACE, self.output.read_text(encoding="utf-8"))
+        self.assertNotIn("重新导出", self.import_anonymously("--no-show-names"))
+
+    def test_missing_workspace_names_warn_by_default(self):
+        self.export(named=False)
+        for flags in ([], ["--show-names"], ["--no-show-names"]):
+            with self.subTest(flags=flags):
+                log = self.import_anonymously(*flags)
+                self.assertEqual("重新导出" in log, "--no-show-names" not in flags)
 
     def test_mixed_archives_and_shared_threads(self):
         first, second = self.root / "first.zip", self.root / "second.tar.gz"
@@ -307,11 +321,14 @@ class ReportCLITest(unittest.TestCase):
             "--codex-home",
             self.home,
         )
-        for names in (False, True):
+        for name_flags, names in [
+            ([], True),
+            (["--show-names"], True),
+            (["--show-workspace-names"], True),
+            (["--no-show-names"], False),
+        ]:
             for titles in (False, True):
-                flags = (["--show-names"] if names else []) + (
-                    ["--show-session-names"] if titles else []
-                )
+                flags = name_flags + (["--show-session-names"] if titles else [])
                 self.cli(*common, *flags, "-o", self.output)
                 text = self.output.read_text(encoding="utf-8")
                 self.assertEqual(title in text, titles)
@@ -338,3 +355,12 @@ class ReportCLITest(unittest.TestCase):
         self.assertTrue(payload[-1]["demo"])
         self.assertTrue(payload[-1]["letter"].endswith("GPT"))
         self.assert_private(text)
+
+    def test_hide_workspace_names_in_demo(self):
+        self.cli("--demo", "--no-show-names", "-o", self.output)
+        html = self.output.read_text(encoding="utf-8")
+        payload, _ = json.JSONDecoder().raw_decode(html, PAYLOAD.search(html).end())
+        self.assertTrue(payload[-1]["demo"])
+        for row in payload[0]:
+            self.assertRegex(row[1], r"^工作区 [0-9a-f]{5} · ")
+        self.assert_private(html)

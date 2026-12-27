@@ -18,25 +18,27 @@ python3 report.py
 
 打开 `output/report-年份.html`。默认统计本机当年的三种工具，八页报告全程离线，不消耗模型 Token。不会生成来信。已内置模板和素材，生成与浏览都无需启动服务器。若历史含 `.jsonl.zst`，推荐 Python 3.14 或更新版本。较旧的 Python 需先运行 `python3 -m pip install -r requirements.txt` 安装解压依赖。
 
+**报告和导出的精简包默认保留工作区的末级目录名**，会话标题默认用代号。目录名可能透露项目或客户信息。需要隐藏时加 `--no-show-names`。目录名缺失或被隐私规则过滤时，工作区仍显示代号。
+
 | 想做什么 | 命令 |
 | --- | --- |
 | 先看模拟效果，不扫描本机 | `python3 report.py --demo` |
 | 指定年份和固定 UTC 偏移 | `python3 report.py --year 2025 --offset 8` |
 | 只看一种工具 | `python3 report.py --only codex`、`--only claude` 或 `--only cursor` |
 | 使用自定义数据目录 | `python3 report.py --codex-home ./codex-data --claude-home ./claude-data --cursor-home ./cursor-user` |
-| 显示末级目录名 | `python3 report.py --show-names -o output/personal.html` |
-| 仅显示已有会话标题 | `python3 report.py --show-session-names` |
-| 同时显示目录名和标题 | `python3 report.py --show-names --show-session-names` |
+| 隐藏工作区目录名 | `python3 report.py --no-show-names -o output/private.html` |
+| 仅显示已有会话标题 | `python3 report.py --no-show-names --show-session-names` |
+| 同时显示目录名和已有标题 | `python3 report.py --show-session-names` |
 | 查看全部参数 | `python3 report.py --help` |
 
 演示输出为 `output/demo-年份.html`。同一路径的旧报告会被替换，需要保留时请指定新的 `-o` 路径。
 
 ## 多台设备合并
 
-在源机器的仓库里**挑一条**运行。建议使用中性的设备别名。只传输命令生成的一个文件即可。
+在源机器的仓库里**挑一条**运行。建议使用中性的设备别名。只传输命令生成的一个文件即可。若不希望目录名随文件传出，请在导出时加 `--no-show-names`。
 
 ```sh
-# 两种工具一起导出
+# 导出所有支持的工具
 python3 report.py --year 2025 --offset 8 --device Laptop --export laptop.tar.gz
 
 # 或只导出 Codex
@@ -52,29 +54,30 @@ python3 report.py --year 2025 --offset 8 --device Laptop --only cursor --export 
 在汇总机器上，把复制来的文件路径放在命令后。路径中有空格时请加引号。
 
 ```sh
-# 本机两种工具加上笔记本的精简包
+# 本机记录加上笔记本的精简包
 python3 report.py --year 2025 --offset 8 --device Desktop ./laptop.tar.gz
 
 # 只合并指定文件，不扫描汇总机
 python3 report.py --year 2025 --offset 8 --no-local ./laptop.tar.gz ./workstation.zip
 ```
 
-如果想看工作区目录名，同时保留匿名的会话标题，请在**导出和汇总两端**都使用 `--show-names`。以下两份报告使用同一份带目录名的精简包。最后一条命令还需要一封已写好的信。
+以下两份报告使用同一份带目录名的精简包，均以代号显示会话标题。最后一条命令还需要一封已写好的信。
 
 ```sh
 # 源机器
-python3 report.py --year 2025 --offset 8 --device Laptop --show-names --export named.zip
+python3 report.py --year 2025 --offset 8 --device Laptop --export named.zip
 
 # 汇总机器，合并本机和 Laptop
-python3 report.py --year 2025 --offset 8 --show-names named.zip -o output/script.html
-python3 report.py --year 2025 --offset 8 --show-names named.zip --letter output/letter.txt -o output/with-letter.html
+python3 report.py --year 2025 --offset 8 named.zip -o output/script.html
+python3 report.py --year 2025 --offset 8 named.zip --letter output/letter.txt -o output/with-letter.html
 ```
 
 - 各台机器请使用相同的 `--year` 和 `--offset`。默认使用本机当前 UTC 偏移，全年固定，不自动换算夏令时。
 - 导出支持 `.pack.json.gz`、`.zip`、`.tar.gz`、`.tgz` 和未压缩的 `.pack.json`。ZIP 与 TAR 中只含一份 `summary.pack.json`。不需要复制整个配置目录、凭证或原始对话。每台机器都用同一版脚本，避免格式差异。
 - 已有的 Codex 会话目录、单个 rollout 文件或含 rollout、精简包的 `.zip`、`.7z`、`.tar`、`.tar.gz`、`.tgz` 也能直接作为路径传入。一个原始会话压缩包视作一台设备。7z 只支持读取，需要系统能找到 libarchive。Claude Code 和 Cursor 请在源机器上先导出精简包。
 - 每台设备使用一份最新导出。重复的 Codex 回合按用量较完整的一份统计，Claude Code 相同导出计一次，检测到无法拆分的部分重叠会停止合并。设备分项保留各自的活动，合并值已去重。
-- 默认使用工作区和会话代号。保留末级目录名时，导出和汇总都加 `--show-names`。保留会话标题时，两端都加 `--show-session-names`。已去掉的名称不能还原。精简包仍含行为统计，请仅在可信设备间传递。
+- 汇总时加 `--no-show-names`，可统一隐藏本机和导入包的目录名，不会修改原包。旧参数 `--show-names` 和 `--show-workspace-names` 仍可用。仅凭未保留目录名的精简包无法还原名称，需要从原始记录重新导出或使用已有的含目录名的精简包。
+- 如需保留已有会话标题，导出和汇总都加 `--show-session-names`。即使隐藏名称，精简包仍含行为统计，请仅在可信设备间传递。
 
 ## 统计和写信分开选择
 
@@ -83,7 +86,7 @@ python3 report.py --year 2025 --offset 8 --show-names named.zip --letter output/
 | 纯脚本，默认开启 | 事件元数据、日期、模型与用量计数 | 八个章节、数据总览、对话榜和海报 |
 | 完整上下文与 LLM，按需使用 | 另由用户授权的 Agent 读完选中会话的用户与助手交流 | 增加一封可展开的年终信，原有统计保持不变 |
 
-工作区名和会话标题各有独立开关，默认都关闭。它们可以和任何模式搭配。只有明确选择写信的用户才需要让 Agent 读取上下文。标题可能包含业务信息，从原始会话提取时请谨慎开启。缺少显式标题的会话仍显示代号。
+工作区名和会话标题的开关彼此独立，含信版和无信版都适用。只有明确选择写信的用户才需要让 Agent 读取上下文。标题可能包含业务信息，从原始会话提取时请谨慎开启。缺少显式标题的会话仍显示代号。
 
 要写信，请将 [完整 Prompt](docs/AGENT_PROMPT.md) 交给可访问本机的 GPT 或 Claude。模型会在授权范围内选取不同阶段、不同工作区的对话，逐段读完。信里按时间顺序串起长期项目与日常小事，回顾这一年做选择时的变化，也写下对来年的祝愿。只在模型处理原始会话并写作时消耗 Token。检查成稿后执行以下命令。
 
