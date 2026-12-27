@@ -139,7 +139,7 @@ function crease(c, w, y, sign) {
   c.restore();
 }
 
-export function stationery(sheet, year, simulated) {
+export function stationery(sheet, year, simulated, foldHeight) {
   const w = sheet.clientWidth,
     h = sheet.clientHeight;
   const style = getComputedStyle(sheet);
@@ -152,11 +152,6 @@ export function stationery(sheet, year, simulated) {
   back.drawImage(base.canvas, 0, 0, w, h);
   back.fillStyle = '#c2934912';
   back.fillRect(0, 0, w, h);
-  for (const [y, sgn] of [
-    [h / 3, 1],
-    [(2 * h) / 3, -1],
-  ])
-    crease(base, w, y, sgn);
   base.fillStyle = '#a849343c';
   base.fillRect(gutter - 14, 0, 0.8, h);
   base.fillRect(gutter - 17, 0, 0.56, h);
@@ -174,6 +169,19 @@ export function stationery(sheet, year, simulated) {
   head.fillRect(gutter, header - 5, w - 2 * gutter, 0.8);
   const face = layer(w, h);
   face.drawImage(base.canvas, 0, 0, w, h);
+  // The two creases belong to the scrolling paper. Reuse the same narrow
+  // strips on the animated sheet, without a canvas as tall as the letter.
+  const band = 88;
+  const creases = [1, -1].map((sign, i) => {
+    const strip = layer(w, band);
+    const top = (foldHeight * (i + 1)) / 3 - band / 2;
+    crease(strip, w, band / 2, sign);
+    strip.canvas.style.top = top + 'px';
+    strip.canvas.style.height = band + 'px';
+    face.drawImage(strip.canvas, 0, top, w, band);
+    return strip.canvas;
+  });
+  sheet.querySelector('.paper-creases').replaceChildren(...creases);
   face.drawImage(head.canvas, 0, 0, w, header);
   face.fillStyle = '#54657731';
   for (let y = header + lead - 1; y < h; y += lead) face.fillRect(gutter, y, w - gutter * 2, 0.72);

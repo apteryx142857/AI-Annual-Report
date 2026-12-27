@@ -147,12 +147,25 @@
   opacity: 0;
 }
 .post-scroll {
+  isolation: isolate;
   overflow: auto;
   overscroll-behavior: contain;
   touch-action: pan-y pinch-zoom;
   scrollbar-width: none;
   outline: none;
   padding-bottom: 36px;
+}
+.paper-creases {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  z-index: -1;
+  pointer-events: none;
+}
+.paper-creases canvas {
+  position: absolute;
+  left: 0;
+  width: 100%;
 }
 .post-scroll.scrolled {
   --fade-top: 26px;

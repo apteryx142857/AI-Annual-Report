@@ -11,6 +11,7 @@ export function unfoldLetter(text, year, simulated = false, anchor = null) {
   </div>
   <div class="folio"><div class="paper-fibre"></div>
     <div class="post-scroll" tabindex="0" role="region" aria-label="信纸，向下滚动阅读全文">
+      <div class="paper-creases" aria-hidden="true"></div>
       <div class="letterhead" aria-hidden="true"></div>
       <div class="ink"></div><div class="letter-end" aria-hidden="true">✧</div>
     </div>
@@ -39,6 +40,7 @@ export function unfoldLetter(text, year, simulated = false, anchor = null) {
     reveal,
     previousWidth,
     previousHeight,
+    foldHeight,
     closed = false;
   const progress = () => {
     const edge = sheet.scrollHeight - sheet.clientHeight;
@@ -50,6 +52,8 @@ export function unfoldLetter(text, year, simulated = false, anchor = null) {
   function layOut() {
     const w = frame.clientWidth,
       h = frame.clientHeight;
+    // Hiding the mobile address bar changes the viewport, not the fold lines.
+    if (w !== previousWidth) foldHeight = h;
     previousWidth = w;
     previousHeight = h;
     const tilt = -Math.min(0.039, ((innerWidth - w - 10) / h) * 0.59, ((innerHeight - h - 28) / w) * 0.36);
@@ -57,7 +61,7 @@ export function unfoldLetter(text, year, simulated = false, anchor = null) {
     frame.style.setProperty('--gutter', Math.round(Math.min(w * 0.108, 74)) + 'px');
     frame.style.setProperty('--rule', Math.round(Math.min(39, Math.max(30, w * 0.061))) + 'px');
     frame.style.setProperty('--head', Math.max(78, Math.min(126, Math.round(w * 0.2))) + 'px');
-    return { paper: stationery(frame, year, simulated), tilt };
+    return { paper: stationery(frame, year, simulated, foldHeight), tilt };
   }
   // Measure line breaks in the sheet's own coordinate system. A projected
   // bounding box in the middle of the fold does not describe a printed line.
