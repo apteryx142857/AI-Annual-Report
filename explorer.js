@@ -357,6 +357,8 @@ export function openExplorer(data, opts = {}) {
     const combined = includesClaude() && !!claude && !filtered;
     const monthly = combined && !!month;
     const base = combined ? rows.filter((r) => r.product !== 'Claude Code') : rows;
+    // Like the spectrum, count Cursor tokens but exclude its unmeasured cache.
+    const cursorInput = sum(base.filter((r) => r.product === 'Cursor'), 'input');
     let read = sum(base, 'cached'),
       write = 0,
       raw = sum(base, 'input') - read,
@@ -392,7 +394,7 @@ export function openExplorer(data, opts = {}) {
               : '',
       detail: monthly
         ? '月度汇总无法分开普通输入与输出，不计算缓存读取率。'
-        : `缓存读取率 ${pct(read, raw + read + write)}。`,
+        : `缓存命中率 ${pct(read, raw + read + write - cursorInput)}。${cursorInput ? 'Cursor 未记录缓存，不计入分母。' : ''}`,
     };
   }
   function sources(active, usage) {

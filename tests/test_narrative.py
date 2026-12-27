@@ -6,7 +6,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from build import night_story, render
-from demo import demo
+from demo import STUDIOS, demo
 from packs import clean_pack
 
 
@@ -33,4 +33,6 @@ class OfflineTests(unittest.TestCase):
             render(packs, output)
             text = output.read_text(encoding="utf-8")
             self.assertIn('"letter":""', text)
-            self.assertNotIn("星球放映室", text)
+            for projects, _ in STUDIOS.values():
+                for project in projects:
+                    self.assertFalse(project in text, project)

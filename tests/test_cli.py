@@ -14,6 +14,8 @@ import unittest
 import zipfile
 from pathlib import Path
 
+from demo import MODELS, SAMPLE_LETTER, STUDIOS
+
 CLI = Path(__file__).resolve().parents[1] / "report.py"
 PROMPT = "private-prompt-marker-d63a"
 FILENAME = "rollout-private-file-d63a.jsonl"
@@ -347,14 +349,43 @@ class ReportCLITest(unittest.TestCase):
                 self.assertIn("不能覆盖", log)
 
     def test_demo_offline_and_separate(self):
-        self.cli("--demo", "--year", 2025)
+        self.env["CODEX_HOME"] = str(self.home)
+        self.cli("--demo", "--year", 2026, "--offset", 0)
         files = list((self.root / "output").iterdir())
-        self.assertEqual([f.name for f in files], ["demo-2025.html"])
+        self.assertEqual([f.name for f in files], ["demo-2026.html"])
         text = files[0].read_text(encoding="utf-8")
         payload, _ = json.JSONDecoder().raw_decode(text, PAYLOAD.search(text).end())
-        self.assertTrue(payload[-1]["demo"])
-        self.assertTrue(payload[-1]["letter"].endswith("GPT"))
         self.assert_private(text)
+        rows, devices, usage, claude, _, night, meta = payload
+        self.assertTrue(meta["demo"])
+        self.assertEqual(meta["letter"], SAMPLE_LETTER)
+        self.assertEqual(len(devices), 5)
+        self.assertEqual({d[0] for d in devices}, set(STUDIOS))
+        places = {f"{w} · {d}" for d, (ws, _) in STUDIOS.items() for w in ws}
+        self.assertEqual({r[1] for r in rows}, places)
+        self.assertIn(night["directory"], {s.split(" · ")[0] for s in places})
+        days, models = set(), set()
+        monthly = [0] * 12
+        for row in rows:
+            project, device = row[1].split(" · ")
+            self.assertIn(row[2], [f"{project} · {task}" for task in STUDIOS[device][1]])
+            for stamp, model, _ in row[3]:
+                days.add(stamp[:4])
+                models.add(model)
+            for day, (inputs, cached, output) in row[4].items():
+                self.assertLessEqual(cached, inputs)
+                monthly[int(day[:2]) - 1] += inputs + output
+        self.assertEqual(len(days), 350)
+        self.assertEqual(models, {m for labels in MODELS.values() for m in labels})
+        self.assertTrue(50_000_000_000 < sum(monthly) < 60_000_000_000)
+        for i, amount in enumerate(monthly):
+            ledger = sum(sum(product[i].values()) for product in usage.values())
+            ledger += sum(sum(v) for v in claude["months"][i].values())
+            self.assertEqual(ledger, amount)
+        self.assertEqual(
+            sum(sum(v) for v in claude["annual"].values()),
+            sum(sum(v) for month in claude["months"] for v in month.values()),
+        )
 
     def test_hide_workspace_names_in_demo(self):
         self.cli("--demo", "--no-show-names", "-o", self.output)
@@ -363,4 +394,7 @@ class ReportCLITest(unittest.TestCase):
         self.assertTrue(payload[-1]["demo"])
         for row in payload[0]:
             self.assertRegex(row[1], r"^工作区 [0-9a-f]{5} · ")
+        for projects, _ in STUDIOS.values():
+            for project in projects:
+                self.assertFalse(project in html, project)
         self.assert_private(html)
