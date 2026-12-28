@@ -2,6 +2,7 @@
 
 import datetime as dt
 import hashlib
+import io
 import json
 import os
 import re
@@ -134,9 +135,7 @@ def rollouts(home):
     return sorted(files.values())
 
 
-def open_rollout(path):
-    if path.suffix != ".zst":
-        return path.open("rb")
+def zstd_module():
     try:
         from compression import zstd
     except ImportError:
@@ -144,9 +143,16 @@ def open_rollout(path):
             import zstandard as zstd
         except ImportError:
             raise RuntimeError(
-                "发现 .jsonl.zst 日志，请安装 zstandard 或使用支持 compression.zstd 的 Python。"
+                "发现 Zstandard 压缩日志，请安装 zstandard 或使用 Python 3.14 及以上版本。"
             ) from None
-    return zstd.open(path, "rb")
+    return zstd
+
+
+def open_rollout(path):
+    if path.suffix in (".zst", ".zstd"):
+        # The third-party zstandard stream supports readinto but not iteration.
+        return io.BufferedReader(zstd_module().open(path, "rb"))
+    return path.open("rb")
 
 
 def records(path):

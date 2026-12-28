@@ -647,7 +647,7 @@ export function galaxy(g, daily, rand) {
       y = (rand() - 0.5) * 0.55;
     const size = 0.024 + 0.104 * Math.sqrt(n / mx);
     const color =
-      [0, 0x75c2ff, 0xff865a, 0xffefb0, 0xb592ff][tool] || (i % 5 === 0 ? 0xffae73 : i % 4 === 1 ? 0xadddff : 0xffe7b3);
+      [0, 0x75c2ff, 0xff865a, 0xffefb0, 0xb592ff, 0x52dfac][tool] || (i % 5 === 0 ? 0xffae73 : i % 4 === 1 ? 0xadddff : 0xffe7b3);
     stars.push([x, y, z, size, size, size, 0, 0, color]);
     halos.push([x, y, z, size * 9, size * 9, size * 9, 0, 0, color]);
     if (n === mx) glow(g, x, y, z, 2.3, 0xff9a35);

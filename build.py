@@ -41,13 +41,13 @@ def group_aliases(rows):
 
 # Products whose monthly model totals come from per-turn rows. Claude Code
 # supplies its own ledger instead.
-LEDGERS = {"Codex": "codex", "Cursor": "cursor"}
+LEDGERS = {"Codex": "codex", "Cursor": "cursor", "DeepSeek Harness": "dsh"}
 
 
 def aggregate(packs, model_usage=None, model_cache=None):
     """Keep per-thread usage, plus monthly model totals for each turn-based product.
 
-    ``model_usage`` and ``model_cache`` map ``codex``/``cursor`` to 12 months.
+    ``model_usage`` and ``model_cache`` map each product key to 12 months.
     Cursor records no cache counters, so it never contributes to the cache map.
     """
     if model_usage is not None:
@@ -103,17 +103,20 @@ def aggregate(packs, model_usage=None, model_cache=None):
         for t, days in r["days"].items():
             score = sum(i + o for i, c, o in days.values())
             if t not in best or score > best[t][0]:
-                best[t] = (score, key, days)
-    for t, (_, key, days) in best.items():
+                best[t] = (score, key, days, r.get("usageModels", {}).get(t))
+    for t, (_, key, days, step_model) in best.items():
         out = merged[owners.get(t, key)]
         for d, a in days.items():
             ledger = LEDGERS.get(out["product"])
             if totals and out["msgs"] and ledger:
                 # Charge the usage date, not the timestamp of the initial message.
-                month, model = int(d[:2]) - 1, models.get(t, "未归属")
+                month = int(d[:2]) - 1
+                model = step_model or models.get(t, "未归属")
+                if model in ("未知", "unknown"):
+                    model = "未归属"
                 if model_usage is not None:
                     model_usage[ledger][month][model] += a[0] + a[2]
-                if model_cache is not None and ledger == "codex":
+                if model_cache is not None and ledger != "cursor":
                     counts = model_cache[ledger][month].setdefault(model, [0, 0])
                     counts[0] += a[0]  # Input already includes cached tokens.
                     counts[1] += a[1]

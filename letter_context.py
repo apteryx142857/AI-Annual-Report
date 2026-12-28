@@ -9,6 +9,7 @@ import re
 import sys
 from pathlib import Path
 
+import scan_dsh
 from scan import automated, digest, open_rollout, records, rollouts, string, timestamp
 
 # These patterns are a best-effort safeguard, not a guarantee of anonymity.
@@ -217,14 +218,56 @@ def claude(path, zone, selected):
             )
 
 
+def dsh(home, zone, selected):
+    """Only retain visible text blocks for the explicitly selected conversation."""
+    for header, stream in scan_dsh.sessions(home):
+        if not scan_dsh.main_session(header):
+            continue
+        sid = header["id"]
+        if selected and digest("dsh:" + sid)[:14] != selected:
+            continue
+        cwd = string(header.get("cwd"))
+        # A later inherited boundary invalidates the entire preceding prefix.
+        messages = []
+        human_turn = False
+        for event in scan_dsh.own_events(header, stream):
+            if event is None:
+                messages.clear()
+                human_turn = False
+                continue
+            seq, stamp, kind, data = event
+            if kind in ("turn/start", "turn/end"):
+                human_turn = False
+            if kind == "user/message" and scan_dsh.human(data):
+                role, item = "user", data
+                human_turn = False
+            elif human_turn and kind == "assistant/message" and isinstance(data.get("message"), dict):
+                role, item = "assistant", data["message"]
+            else:
+                continue
+            when = timestamp(stamp, zone)
+            content = item.get("content")
+            if not when or not isinstance(content, list):
+                continue
+            blocks = [b for b in content if isinstance(b, dict) and b.get("type") == "text"]
+            if not blocks:
+                continue
+            if role == "user":
+                human_turn = True
+            uid = string(item.get("id")) or str(seq)
+            messages.append((sid, cwd, when, "", role, 1, uid,
+                             {"content": blocks} if selected else {}))
+        yield from messages
+
+
 def sources(args):
-    if args.only != "claude":
+    if args.only in (None, "codex"):
         home = args.codex_home.expanduser()
         if home.is_file() and not home.name.endswith((".jsonl", ".jsonl.zst")):
             raise ValueError("请指定原始 Codex 日志，精简包没有会话正文。")
         for path in rollouts(home):
             yield "codex", path, codex
-    if args.only != "codex":
+    if args.only in (None, "claude"):
         home = args.claude_home.expanduser()
         if home.is_file():
             raise ValueError("请指定含 projects 的 Claude Code 原始数据目录。")
@@ -233,6 +276,12 @@ def sources(args):
             for path in sorted(projects.glob("*/*.jsonl")):
                 if not path.parent.is_symlink() and path.parent.name != "subagents":
                     yield "claude", path, claude
+    # Keep pre-existing authorizations limited to Codex and Claude by default.
+    if args.only == "dsh" or (not args.only and args.dsh_home):
+        home = (args.dsh_home or scan_dsh.default_home()).expanduser()
+        if home.is_file() and not scan_dsh.LOG.fullmatch(home.name):
+            raise ValueError("请指定 DeepSeek Harness 原始会话，精简包没有正文。")
+        yield "dsh", home, dsh
 
 
 def collect(args):
@@ -377,7 +426,10 @@ def main(argv=None):
         type=float,
         default=dt.datetime.now().astimezone().utcoffset().total_seconds() / 3600,
     )
-    parser.add_argument("--only", choices=["codex", "claude"])
+    parser.add_argument("--only", choices=["codex", "claude", "dsh"])
+    parser.add_argument(
+        "--dsh-home", type=Path, help="明确加入 DeepSeek Harness 原始会话目录"
+    )
     parser.add_argument(
         "--codex-home", type=Path, default=os.getenv("CODEX_HOME") or "~/.codex"
     )

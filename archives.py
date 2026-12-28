@@ -16,6 +16,8 @@ import zipfile
 import zlib
 from pathlib import Path
 
+from scan_dsh import LOG as DSH_LOG
+
 MAX_ENTRIES = 100_000
 MAX_MEMBER_BYTES = 2 << 30
 MAX_TOTAL_BYTES = 20 << 30
@@ -67,18 +69,25 @@ def _rollout(name):
 
 
 def _hidden(name):
-    return name == "__MACOSX" or (name.startswith(".") and name != ".codex")
+    return name == "__MACOSX" or (name.startswith(".") and name not in (".codex", ".dsh"))
+
+
+def _dsh_generation(latest, directory, path):
+    """Group generations by their original directory, even in an unpacked archive."""
+    version = int(DSH_LOG.fullmatch(path.name)[1] or 0)
+    if directory not in latest or latest[directory][0] < version:
+        latest[directory] = version, path
 
 
 def _local_sources(path):
     if not path.is_dir():
-        if path.is_file() and (_rollout(path.name) or path.name.endswith(PACKS)):
+        if path.is_file() and (_rollout(path.name) or DSH_LOG.fullmatch(path.name) or path.name.endswith(PACKS)):
             return [path]
         raise ArchiveError(
             "请提供会话目录、rollout 日志、精简包或 ZIP、TAR、7z 压缩包。"
         )
 
-    found = []
+    found, dsh = [], {}
     for root, dirs, files in os.walk(path, followlinks=False):
         root = Path(root)
         dirs[:] = sorted(
@@ -92,6 +101,8 @@ def _local_sources(path):
             dirs.clear()
         for name in sorted(files):
             f = root / name
+            if DSH_LOG.fullmatch(name) and not f.is_symlink() and f.is_file():
+                _dsh_generation(dsh, root, f)
             if (
                 (_rollout(name) or name.endswith(PACKS))
                 and not _hidden(name)
@@ -99,7 +110,7 @@ def _local_sources(path):
                 and f.is_file()
             ):
                 found.append(f)
-    return found
+    return found + [f for _, f in dsh.values()]
 
 
 def _parts(name):
@@ -226,6 +237,7 @@ def _unpack(path, temp):
     name = path.name.lower()
     reader = _zip if name.endswith(".zip") else _seven if name.endswith(".7z") else _tar
     total, seen, homes, result = 0, set(), {}, []
+    dsh = {}
     with contextlib.closing(reader(path)) as members:
         for ordinal, (raw, size, read) in enumerate(members):
             if ordinal >= MAX_ENTRIES:
@@ -239,7 +251,7 @@ def _unpack(path, temp):
             if not parts or any(_hidden(p) for p in parts):
                 continue
             filename = parts[-1]
-            if not (_rollout(filename) or filename.endswith(PACKS)):
+            if not (_rollout(filename) or DSH_LOG.fullmatch(filename) or filename.endswith(PACKS)):
                 continue
             key = unicodedata.normalize("NFC", "/".join(parts)).casefold()
             if key in seen:
@@ -247,7 +259,10 @@ def _unpack(path, temp):
             seen.add(key)
             # Isolate each file in a numbered directory, so even names that
             # alias on a particular filesystem cannot collide or overwrite.
-            if _rollout(filename):
+            if DSH_LOG.fullmatch(filename):
+                target = temp / "dsh" / str(ordinal) / filename
+                _dsh_generation(dsh, parts[:-1], target)
+            elif _rollout(filename):
                 prefix, folder = (), "sessions"
                 for i, component in enumerate(parts[:-1]):
                     if component in FOLDERS:
@@ -270,7 +285,7 @@ def _unpack(path, temp):
                     output.write(chunk)
                 if remaining:
                     raise ArchiveError("解压内容不完整。")
-    return result
+    return result + [f for _, f in dsh.values()]
 
 
 @contextlib.contextmanager

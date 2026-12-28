@@ -1,2 +1,2 @@
-# Only needed to read compressed Codex rollouts before Python 3.14.
+# Compressed Codex and DeepSeek Harness sessions on Python < 3.14.
 zstandard>=0.22; python_version < "3.14"

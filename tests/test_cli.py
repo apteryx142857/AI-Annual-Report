@@ -96,6 +96,7 @@ class ReportCLITest(unittest.TestCase):
             HOME=str(isolated),
             USERPROFILE=str(isolated),
             CODEX_HOME=str(isolated / ".codex"),
+            DSH_HOME=str(isolated / ".dsh"),
             CLAUDE_CONFIG_DIR=str(isolated / ".claude"),
             PYTHONDONTWRITEBYTECODE="1",
         )

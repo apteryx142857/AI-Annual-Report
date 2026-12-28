@@ -1,4 +1,4 @@
-import { amount, fmt, esc } from './stats';
+import { amount, fmt, esc, productLabel } from './stats';
 
 const colors = [
   '#ffc58b',
@@ -137,7 +137,7 @@ export function spectrum(tools, modelUsage, claude, modelCache) {
     const unitSize = peakTokens < 1e4 ? 1 : peakTokens < 1e8 ? 1e4 : 1e8;
     const fields = partial
       ? combinedView
-        ? apps.map((app) => [app.name, app.name])
+        ? apps.map((app) => [productLabel(app.name), app.name])
         : [
             ['普通输入和输出', 'base'],
             ['可查缓存读写', 'known'],
@@ -147,11 +147,11 @@ export function spectrum(tools, modelUsage, claude, modelCache) {
         : baseFields;
     const productTabs =
       views.length > 1
-        ? `<div class="tool-tabs" role="group" aria-label="用量来源">${views
+        ? `<div class="tool-tabs${views.length > 4 ? ' dense' : ''}" role="group" aria-label="用量来源">${views
             .map((v, i) => {
               const n = sum((v.months[selected] ?? v.annual).tokens);
               const dot = v.color ? ` style="--tool:${v.color}"` : '';
-              return `<button data-fn="product" data-n="${i}" aria-label="${esc(v.name)}" aria-pressed="${source === i}"${dot}><span class="tab-name">${esc(v.name)}</span><small>${amount(n)}</small></button>`;
+              return `<button data-fn="product" data-n="${i}" aria-label="${esc(v.name)}" aria-pressed="${source === i}"${dot}><span class="tab-name">${esc(productLabel(v.name))}</span><small>${amount(n)}</small></button>`;
             })
             .join('')}</div>`
         : '';

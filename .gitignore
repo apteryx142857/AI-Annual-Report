@@ -12,6 +12,8 @@
 !/scan.py
 !/scan_claude.py
 !/scan_cursor.py
+!/scan_dsh.py
+!/dsh_sqlite.py
 !/build.py
 !/narrative.py
 !/packs.py

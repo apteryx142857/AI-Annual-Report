@@ -14,7 +14,7 @@ from scan import display_name, model_name
 
 MAX_BYTES = 128 * 1024 * 1024
 FORMAT = "ai-annual-report-v1"
-PRODUCTS = ("Codex", "Claude Code", "Cursor")
+PRODUCTS = ("Codex", "Claude Code", "Cursor", "DeepSeek Harness")
 
 
 def device_label(label):
@@ -170,6 +170,13 @@ def clean_pack(pack, year, offset, show_names, session_names=False):
         "device": device_label(pack["device"]),
         "rows": [_clean_row(r, year, show_names, session_names) for r in pack["rows"]],
     }
+    if tool == "DeepSeek Harness":
+        # A single user turn can contain steps billed to different models.
+        for raw, clean in zip(pack["rows"], result["rows"]):
+            labels = raw.get("usageModels", {})
+            clean["usageModels"] = {
+                key: model_name(labels.get(key)) or "未知" for key in clean["days"]
+            }
     if tool == "Claude Code":
         usage = pack["usage"]
         through = usage.get("through", "")

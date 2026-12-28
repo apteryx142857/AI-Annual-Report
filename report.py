@@ -10,22 +10,31 @@ from pathlib import Path
 import scan
 import scan_claude
 import scan_cursor
+import scan_dsh
 from archives import PACKS, open_sources
 from build import render
 from demo import demo
 from packs import clean_pack, device_label, export_file, read_packs
 
+PRODUCTS = {
+    "codex": "Codex",
+    "claude": "Claude Code",
+    "cursor": "Cursor",
+    "dsh": scan_dsh.PRODUCT,
+}
+
 
 def options():
     now = dt.datetime.now().astimezone()
     p = argparse.ArgumentParser(
-        description="本地生成 Codex、Claude Code 与 Cursor 年报，默认离线。", allow_abbrev=False
+        description="本地生成 Codex、Claude Code、Cursor 和 DeepSeek Harness 年报，默认离线。",
+        allow_abbrev=False,
     )
     p.add_argument(
         "sources",
         nargs="*",
         type=Path,
-        help="精简包、Codex 会话目录、rollout、ZIP、7z、TAR 或 TAR.GZ，可传多个",
+        help="精简包、Codex 或 DSH 会话、ZIP、7z、TAR 或 TAR.GZ，可传多个",
     )
     p.add_argument("--year", type=int, help="报告年度，默认选择本地当年")
     p.add_argument(
@@ -36,7 +45,7 @@ def options():
     )
     p.add_argument("--device", default="Local", help="本机别名，不使用主机名")
     p.add_argument(
-        "--only", choices=["codex", "claude", "cursor"], help="只统计一种工具"
+        "--only", choices=PRODUCTS, help="只统计一种工具"
     )
     p.add_argument("--no-local", action="store_true", help="只读列出的来源，不扫描本机")
     p.add_argument(
@@ -53,6 +62,11 @@ def options():
         "--cursor-home",
         type=Path,
         help="指定 Cursor 用户数据目录（含 globalStorage/state.vscdb），默认系统位置",
+    )
+    p.add_argument(
+        "--dsh-home",
+        type=Path,
+        help="指定 DeepSeek Harness 数据目录，默认 DSH_HOME 或 ~/.dsh",
     )
     p.add_argument(
         "--show-names",
@@ -95,6 +109,7 @@ def options():
         or args.codex_home
         or args.claude_home
         or args.cursor_home
+        or args.dsh_home
     ):
         p.error("--demo 只使用内置合成数据，不能组合其他来源")
     if args.no_local and not (args.sources or args.demo):
@@ -104,9 +119,6 @@ def options():
             p.error("--letter 只能用于个人报告，不能用于演示或精简包")
         args.letter = args.letter.expanduser()
     return args
-
-
-PRODUCTS = {"codex": "Codex", "claude": "Claude Code", "cursor": "Cursor"}
 
 
 def filtered(packs, only):
@@ -173,6 +185,13 @@ def inputs(args):
                     args.show_session_names,
                 )
             )
+        if args.only in (None, "dsh"):
+            home = args.dsh_home or scan_dsh.default_home()
+            packs.append(
+                scan_dsh.collect(
+                    home.expanduser(), local, year, offset, names, args.show_session_names
+                )
+            )
     packs = filtered(packs, args.only)
     used = {pack["device"] for pack in packs}
     for index, path in enumerate(args.sources, 1):
@@ -183,7 +202,15 @@ def inputs(args):
                     imported.extend(
                         read_packs(root, year, offset, names, args.show_session_names)
                     )
-                elif args.only in (None, "codex"):
+                    continue
+                directory = root.is_dir()
+                if args.only in (None, "dsh") and (directory or scan_dsh.LOG.fullmatch(root.name)):
+                    imported.append(
+                        scan_dsh.collect(
+                            root, f"Import-{index}", year, offset, names, args.show_session_names
+                        )
+                    )
+                if args.only in (None, "codex") and (directory or root.name.startswith("rollout-")):
                     imported.append(
                         scan.collect(
                             root,

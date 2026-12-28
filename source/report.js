@@ -6,7 +6,7 @@ import { bindTowers } from './towers';
 import { flightTime } from './flight';
 import { world } from './world';
 import { soundtrack } from './sound';
-import { compute, fmt, pad, esc, dateText, amount, MIXED } from './stats';
+import { compute, fmt, pad, esc, dateText, amount, productLabel, MIXED } from './stats';
 import { openExplorer } from '../explorer';
 import { poster } from './poster';
 import { devicePicker, bindDevicePicker } from './devices';
@@ -38,13 +38,10 @@ const right = svg('M3 12h17M14 5l7 7-7 7'),
   star = '<span class="spark">✦</span>';
 const paired = s.tools.length > 1;
 // Spectrum tabs: the combined view first, then one tab per product.
-const productTab = (hash) => {
-  const key = hash.replace('#usage-', '');
-  const i = s.tools.findIndex((t) => t.key === key);
-  return paired && i >= 0 ? i + 1 : 0;
-};
-const usageHash = (hash) => hash === '#usage' || (hash.startsWith('#usage-') && productTab(hash) > 0);
-const helpers = ['', '一个编程助手', '两个编程助手', '三个编程助手'];
+const productAtHash = (hash) => s.tools.findIndex((t) => hash === '#usage-' + t.key);
+const productTab = (hash) => paired ? productAtHash(hash) + 1 : 0;
+const usageHash = (hash) => hash === '#usage' || productAtHash(hash) >= 0;
+const helpers = ['', '一个编程助手', '两个编程助手', '三个编程助手', '四个编程助手'];
 let index = location.hash === '#letter' && note ? letter : usageHash(location.hash) ? spectrumPage : destinations[location.hash] ?? 0,
   month = firstMonth,
   hour = s.peakHour,
@@ -129,7 +126,7 @@ function make() {
       return `${kicker('星群 · 相遇的日子')}<h2>你点亮了这片星群</h2>
  ${big(fmt(s.daily.length), '天')}
  <p>${s.daily.length > 1 ? '从 ' + dateText(s.daily[0][0]) + ' 到 ' : ''}${dateText(s.daily.at(-1)[0])}，<br>你在 ${fmt(data.length)} 段对话里发出了 <strong>${fmt(s.count)}</strong> 条消息。</p>${s.streak > 1 ? `<p>最长的一次，连续 <strong>${s.streak}</strong> 天没有间断。</p>` : ''}
- ${paired ? `<div class="sky-key">${s.tools.filter((tool) => tool.only).map((tool) => `<span style="--star:${tool.color}">仅 ${tool.name} · ${tool.only} 天</span>`).join('')}<span style="--star:${MIXED.color}">${s.tools.length > 2 ? '同日并用' : '都用过'} · ${s.overlap} 天</span></div>` : '<div class="annotation">一颗星代表一天，消息越多，星星越大</div>'}`;
+ ${paired ? `<div class="sky-key">${s.tools.filter((tool) => tool.only).map((tool) => `<span style="--star:${tool.color}">仅 ${productLabel(tool.name)} · ${tool.only} 天</span>`).join('')}<span style="--star:${MIXED.color}">${s.tools.length > 2 ? '同日并用' : '都用过'} · ${s.overlap} 天</span></div>` : '<div class="annotation">一颗星代表一天，消息越多，星星越大</div>'}`;
     case 2:
       return `${kicker('时钟 · 一天的节奏')}<h2>${hour === s.peakHour ? '这是你最忙的一小时' : '换个时间看看'}</h2>
  ${big(pad(hour) + ':00', '')}

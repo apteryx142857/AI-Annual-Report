@@ -15,7 +15,9 @@ export const PRODUCTS = {
   Codex: { key: 'codex', kind: 1, color: '#81c6ff' },
   'Claude Code': { key: 'claude', kind: 2, color: '#ff9e74' },
   Cursor: { key: 'cursor', kind: 4, color: '#c3a6ff' },
+  'DeepSeek Harness': { key: 'dsh', kind: 5, color: '#75e6bf', shortName: 'DSH' },
 };
+export const productLabel = (name) => PRODUCTS[name]?.shortName || name;
 export const MIXED = { kind: 3, color: '#ffe9a9' };
 function tool(name) {
   return {

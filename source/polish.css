@@ -170,6 +170,14 @@
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
 }
+@media (max-width: 520px) {
+  .cover-tools:has(> :nth-child(4)) {
+    display: grid;
+    grid-template-columns: repeat(2, max-content);
+    gap: 6px 8px;
+  }
+  .coverFoot p { text-wrap: balance; }
+}
 .cover-tools span::before,
 .tool-tabs button[style*='--tool'] .tab-name::before {
   content: '';
@@ -311,6 +319,9 @@
 }
 #voyage .tool-tabs button small { font-size: 0.86em; opacity: 0.75; white-space: nowrap; }
 #voyage .tool-tabs button[style*='--tool'] small { padding-left: 1.05em; }
+#voyage .tool-tabs.dense { gap: 0.18em; }
+#voyage .tool-tabs.dense button { flex-basis: auto; align-items: center; padding-inline: 0.2em; }
+#voyage .tool-tabs.dense button small { padding-left: 0; font-size: 0.82em; }
 #voyage .tool-tabs button[aria-pressed='true'] { background: linear-gradient(180deg, transparent, #ffb67a14); }
 #voyage .usage-switch,
 #voyage .annual { background: #0b1a3066; }

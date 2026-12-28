@@ -1,6 +1,6 @@
 # AI Token Annual Report
 
-把你和 **Codex、Claude Code、Cursor** 的一年做成一份中文年度飞行日志。一条命令生成独立 HTML，电脑和手机都能离线打开。多台设备的记录也可以合并。
+把你和 **Codex、Claude Code、Cursor、DeepSeek Harness（DSH）** 的一年做成一份中文年度飞行日志。一条命令生成独立 HTML，电脑和手机都能离线打开。多台设备的记录也可以合并。
 
 [下载互动 Demo](docs/demo.html?raw=true) · [快速开始](#一条命令生成自己的报告) · [多台设备合并](#多台设备合并) · [写信 Prompt](docs/AGENT_PROMPT.md) · [数据与隐私](PRIVACY.md)
 
@@ -10,7 +10,7 @@
 
 发消息最多的月份，也用掉了最多的 Token 吗？在 2026 年的 Demo 里，一位声音地图创作者在 5 台设备上活跃了 350 天。11 月发了 2,498 条消息，全年最多，Token 用量却在 10 月达到峰值。
 
-**以下长图和互动 Demo 均为模拟数据。** GPT、Claude 和 Gemini 使用真实模型名称，设备、工作区、对话和来信均为虚构。所有用量和占比都由固定随机种子生成。
+**以下长图和互动 Demo 均为模拟数据。** 示例展示 Codex、Claude Code 和 Cursor 三种工具。GPT、Claude 和 Gemini 使用真实模型名称，设备、工作区、对话和来信均为虚构。所有用量和占比都由固定随机种子生成。
 
 <details>
 <summary><strong>展开电脑端长图</strong> · 1280 × 8000</summary>
@@ -57,7 +57,7 @@ python3 report.py
 
 用浏览器打开 `output/report-年份.html`。默认统计本机当年有记录的工具，生成 **8 页**，包括封面、六个统计章节和抵达页。加入来信后共 **9 页**。模板和素材已内置，无需启动服务器。
 
-如果历史含 `.jsonl.zst` 文件，推荐 Python 3.14 或更新版本。较旧的 Python 请先运行 `python3 -m pip install -r requirements.txt` 安装解压依赖。
+如果历史含 `.jsonl.zst`、`.jsonl.zstd` 或 DSH SQLite 中的压缩记录，推荐 Python 3.14 或更新版本。较旧的 Python 请先运行 `python3 -m pip install -r requirements.txt` 安装解压依赖。
 
 > **分享前请留意隐私。** 报告和精简包默认保留工作区末级目录名，会话标题默认用代号。需要隐藏目录名时，请在生成或导出时加 `--no-show-names`。个人 HTML 内嵌了详细统计，含信版还会保存整封信。公开展示建议使用模拟 Demo。详见[数据与隐私说明](PRIVACY.md)。
 
@@ -65,8 +65,8 @@ python3 report.py
 | --- | --- |
 | 先看模拟效果，不扫描本机 | `python3 report.py --demo` |
 | 指定年份和固定 UTC 偏移 | `python3 report.py --year 2026 --offset 8` |
-| 只看一种工具 | `python3 report.py --only codex`、`--only claude` 或 `--only cursor` |
-| 使用自定义数据目录 | `python3 report.py --codex-home ./codex-data --claude-home ./claude-data --cursor-home ./cursor-user` |
+| 只看一种工具 | `python3 report.py --only codex`、`--only claude`、`--only cursor` 或 `--only dsh` |
+| 使用自定义数据目录 | `python3 report.py --codex-home ./codex-data --claude-home ./claude-data --cursor-home ./cursor-user --dsh-home ./dsh-data` |
 | 隐藏工作区目录名 | `python3 report.py --no-show-names -o output/private.html` |
 | 仅显示已有会话标题 | `python3 report.py --no-show-names --show-session-names` |
 | 同时显示目录名和已有标题 | `python3 report.py --show-session-names` |
@@ -92,6 +92,9 @@ python3 report.py --year 2026 --offset 8 --device Laptop --only claude --export 
 
 # 或只导出 Cursor
 python3 report.py --year 2026 --offset 8 --device Laptop --only cursor --export cursor.pack.json.gz
+
+# 或只导出 DeepSeek Harness，隐藏工作区目录名
+python3 report.py --year 2026 --offset 8 --device Laptop --only dsh --no-show-names --export dsh.tar.gz
 ```
 
 **第二步，在汇总设备上生成报告。** 把复制来的一个或多个文件路径放在命令后。路径中有空格时请加引号。
@@ -109,8 +112,8 @@ python3 report.py --year 2026 --offset 8 --no-local ./laptop.tar.gz ./workstatio
 
 - 各台机器请使用相同的 `--year` 和 `--offset`。默认使用本机当前 UTC 偏移，全年固定，不自动换算夏令时。
 - 导出支持 `.pack.json.gz`、`.zip`、`.tar.gz`、`.tgz` 和未压缩的 `.pack.json`。ZIP 与 TAR 中只含一份 `summary.pack.json`。不需要复制整个配置目录、凭证或原始对话。每台机器都用同一版脚本，避免格式差异。
-- 已有的 Codex 会话目录、单个 rollout 文件或含 rollout、精简包的 `.zip`、`.7z`、`.tar`、`.tar.gz`、`.tgz` 也能直接作为路径传入。一个原始会话压缩包视作一台设备。7z 只支持读取，需要系统能找到 libarchive。Claude Code 和 Cursor 请在源机器上先导出精简包。
-- 每台设备使用一份最新导出。重复的 Codex 回合按用量较完整的一份统计，Claude Code 相同导出计一次，检测到无法拆分的部分重叠会停止合并。设备分项保留各自的活动，合并值已去重。
+- 已有的 Codex rollout、DSH JSONL 日志、包含这些日志的目录或含日志、精简包的 `.zip`、`.7z`、`.tar`、`.tar.gz`、`.tgz` 都能作为路径传入。一个原始会话压缩包视作一台设备。7z 只支持读取，需要系统能找到 libarchive。Claude Code、Cursor 和 DSH SQLite 请在源机器上先导出精简包。
+- 每台设备使用一份最新导出。重复的 Codex 回合和 DSH 调用按用量较完整的一份统计，Claude Code 相同导出计一次，检测到无法拆分的部分重叠会停止合并。设备分项保留各自的活动，合并值已去重。
 - 汇总时加 `--no-show-names`，可统一隐藏本机和导入包的目录名，不会修改原包。旧参数 `--show-names` 和 `--show-workspace-names` 仍可用。仅凭未保留目录名的精简包无法还原名称，需要从原始记录重新导出或使用已有的含目录名的精简包。
 - 如需保留已有会话标题，导出和汇总都加 `--show-session-names`。
 
@@ -121,9 +124,9 @@ python3 report.py --year 2026 --offset 8 --no-local ./laptop.tar.gz ./workstatio
 | 模式 | 读取范围 | 能看到什么 |
 | --- | --- | --- |
 | 纯脚本（默认） | 本机记录或导入包里的时间、工具、工作区、模型与用量等字段 | 8 页报告、数据总览、对话榜和海报，无需调用模型 |
-| AI 辅助写信（可选） | 另行授权 Agent 阅读选中的 Codex 或 Claude Code 原始会话中当年的用户与助手交流 | 在相同统计基础上增加一页可展开的年终信 |
+| AI 辅助写信（可选） | 另行授权 Agent 阅读选中的 Codex、Claude Code 或 DSH 原始会话中当年的用户与助手交流 | 在相同统计基础上增加一页可展开的年终信 |
 
-默认从 `~/.codex`、`~/.claude` 和 Cursor 的用户数据目录读取记录，也可指定其他路径。解析时，脚本可能在内存中解码包含正文的整条记录，但统计不分析消息正文，默认报告和精简包也不保存正文。
+默认从 `~/.codex`、`~/.claude`、Cursor 的用户数据目录和 `~/.dsh/sessions` 读取记录，也可指定其他路径。解析时，脚本可能在内存中解码包含正文的整条记录，但统计不分析消息正文，默认报告和精简包也不保存正文。
 
 目录名和会话标题的开关彼此独立，两种模式都适用。目录名缺失或被隐私规则过滤时会显示代号。开启会话标题后可能显示原文片段，没有标题的会话仍使用代号。
 
@@ -144,6 +147,22 @@ python3 report.py --year 2026 --offset 8 --device Desktop ./laptop.tar.gz --lett
 ```
 
 打开报告后在「来信」一章点击信封。信纸展开，文字逐行浮现。可以点「显示全文」或滚动阅读。
+
+## DeepSeek Harness 的数据来源
+
+`python3 report.py` 自动包括本机 DSH。只想看 DSH，或需要读取另一份本地数据时，可以运行以下命令。
+
+```sh
+python3 report.py --only dsh
+python3 report.py --only dsh --dsh-home ./dsh-data
+```
+
+默认读取 `$DSH_HOME/sessions`，未设置时读取 `~/.dsh/sessions`。`--dsh-home` 可指定含 `sessions` 的目录或会话目录本身。无需启动 dsh、配置 API Key 或调用模型。
+
+- 支持 [DSH 的会话日志](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/session/session-persistence-jsonl/README.zh.md)（v0 至 v4，含 Zstandard 压缩）和 `sessions/.segments/sessions.sqlite`（数据库版本 2、3，含冷归档）。同一目录保留多代日志时读取最高版本，已迁移的同一会话优先读取 SQLite。
+- 消息只计用户主动输入，跳过子代理会话和分支复制的历史。统计范围为当年有用户消息的会话，跨年后只剩回复的会话不会单独列出。
+- 「光谱」中可选 **DSH** 单独查看。按[官方用量字段](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/llm/token-meter/src/usage-projection.ts)统计各次回复的普通输入、缓存读取、缓存写入和输出。推理已含在输出中。同一轮切换模型时，按各次调用的模型和时间归入相应月份。
+- 写信读取器默认不访问 DSH。需要时请在 Prompt 中明确授权 DSH，并在列索引、读取正文时都加 `--only dsh`。详细说明见[写信 Prompt](docs/AGENT_PROMPT.md)。
 
 ## Cursor 的数据来源
 

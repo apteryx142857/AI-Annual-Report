@@ -1,4 +1,4 @@
-import { fmt, pad, esc, dateText as date, amount as compact } from './source/stats';
+import { fmt, pad, esc, dateText as date, amount as compact, PRODUCTS } from './source/stats';
 import { overviewGrid, palette, calendarColumns } from './source/calendar.js';
 // The explorer deliberately receives aggregate records only. It never fetches data.
 const css = `
@@ -92,6 +92,7 @@ background:repeating-linear-gradient(0deg,transparent 0 30px,rgba(180,209,225,.0
 #explorer .ex-product-label{color:var(--aqua);white-space:nowrap;margin-right:6px}
 #explorer .ex-product-label.ex-claude{color:var(--gold)}
 #explorer .ex-product-label.ex-cursor{color:#c3a6ff}
+#explorer .ex-product-label.ex-dsh{color:${PRODUCTS['DeepSeek Harness'].color}}
 #explorer .ex-highlight{color:var(--gold)}
 #explorer details{font-size:13px; color:var(--muted); margin-top:22px; max-width:78ch}
 #explorer summary{cursor:pointer; color:var(--paper); font-size:15px}
@@ -140,6 +141,7 @@ background:repeating-linear-gradient(0deg,transparent 0 30px,rgba(180,209,225,.0
  #explorer .ex-nav button:nth-child(2){display:none}
  #explorer .ex-controls{gap:5px}
  #explorer .ex-controls select{max-width:110px}
+ #explorer #ex-product{padding-inline:5px;font-size:12px}
 }
 `;
 
@@ -160,10 +162,11 @@ export function openExplorer(data, opts = {}) {
   const options = (list) => list.map(([v, k]) => `<option value="${esc(v)}">${esc(k)}</option>`).join('');
   const { claude, year, zone } = opts;
   const productOf = (r) => r[7] || 'Codex';
-  const products = ['Codex', 'Claude Code', 'Cursor'].filter((p) => data.some((r) => productOf(r) === p));
+  const products = Object.keys(PRODUCTS).filter((p) => data.some((r) => productOf(r) === p));
   const hasClaude = products.includes('Claude Code');
   const hasCodex = products.includes('Codex');
   const hasCursor = products.includes('Cursor');
+  const hasDsh = products.includes('DeepSeek Harness');
   const paired = products.length > 1;
   const history = hasClaude && !!claude?.through;
   const monthlyNote = 'Claude Code 早期只有年度缓存总量，月度用量只含能定位到月份的部分。';
@@ -245,6 +248,7 @@ export function openExplorer(data, opts = {}) {
           <p>模拟器按固定随机种子生成一年的消息和用量。同一天在多台设备上发消息只算一个活跃日。总 Token 包含输入和输出，缓存读写已计入输入。Cursor 没有缓存记录，不参与缓存命中率计算。</p>` : `
           <p>统计 ${esc(year)} 年 ${esc(zone)} 的本地记录。有用户消息的日期称为活跃日。空白处也可能是缺少日志。对话榜搜索会同步筛选总览。</p>
           ${hasCodex ? '<p>Codex 日志包含压缩文件和归档。子代理、exec 和从分支继承的旧回合不计。模型取发送时关联的上下文。用量优先使用逐响应记录，旧日志在累计量变化时按最后一笔用量估算。</p>' : ''}
+          ${hasDsh ? '<p>DeepSeek Harness（DSH）按会话事件统计。输入包含普通输入、缓存读取和缓存写入。推理 Token 已计入输出，不重复相加。</p>' : ''}
           <p>对话数、模型和工作区数按所选期间有消息的对话统计。未选择显示会话标题时，使用对话代号。</p>
           <p>总 Token 为输入与输出之和，含缓存。缓存命中率为缓存读取量占有缓存记录的工具输入总量的比例。用量随记录时间归入各月，跨月时可能出现仅有用量的行。横线代表缺少记录，Token 数不等于账单。</p>
           ${hasCursor ? '<p>Cursor 消息取自本机 globalStorage/state.vscdb 中的对话气泡，只读取类型、时间、模型和用量字段。子代理、并行多模型的副本和模拟消息不计。Cursor 只记录输入与输出 Token，不含缓存读写，因此不参与缓存命中率。较新版本的 Cursor 不再在本地保存用量，此时只统计消息。</p>' : ''}
@@ -375,12 +379,15 @@ export function openExplorer(data, opts = {}) {
         output += out;
       }
     }
+    // DSH includes cache writes in input. Only Claude reports them separately.
+    const mixedWrites = combined && base.some((r) => r.product === 'DeepSeek Harness' && r.input);
+    const inputLabel = combined && !mixedWrites ? '普通输入' : '其余输入';
     const parts = [
       ['缓存读取', read],
-      ['缓存写入', write],
+      [mixedWrites ? 'Claude Code 缓存写入' : '缓存写入', write],
     ];
-    if (monthly) parts.push(['普通输入与输出', raw + output]);
-    else parts.push([combined ? '普通输入' : '其余输入', raw], ['输出', output]);
+    if (monthly) parts.push([inputLabel + '与输出', raw + output]);
+    else parts.push([inputLabel, raw], ['输出', output]);
     const bySession = includesClaude() && history && !combined;
     return {
       total: raw + read + write + output,
@@ -542,8 +549,8 @@ export function openExplorer(data, opts = {}) {
             return `<td class="${key === k ? 'ex-highlight' : ''}">${value}</td>`;
           })
           .join('');
-        const tone = { 'Claude Code': 'ex-claude', Cursor: 'ex-cursor' }[r.product] || '';
-        const badge = `<span class="ex-product-label ${tone}">${esc(r.product)}</span>`;
+        const tone = PRODUCTS[r.product]?.key || 'codex';
+        const badge = `<span class="ex-product-label ex-${tone}">${esc(r.product)}</span>`;
         return `<tr><td>${esc(r.label)}<small>${badge}${esc(r.w)} / ${esc(r.id)}</small></td>${cells}</tr>`;
       })
       .join('');
