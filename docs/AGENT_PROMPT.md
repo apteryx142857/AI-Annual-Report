@@ -1,10 +1,46 @@
-# 让 GPT 或 Claude 写一封年终信
+# 让 Agent 生成 AI 编程年报
+
+运行 npx 的设备需要 Node.js 20+ 和 Python 3.11+，推荐 Python 3.14+。示例统一用 2026 年、UTC+8。
+
+## 方式一　只用本机，或让 Agent 通过 SSH 合并
+
+把下面这段发给主机上的 Agent。只有本机时，直接发送即可。
+
+```text
+请用下面的命令生成本机的中文 AI 编程年报。
+如果我提供了 SSH 连接方式，只连接列出的子设备。在每台子设备上用同一命令追加 --device Laptop --export laptop.zip（每台换名），用 scp 只取回精简包。
+把取回的包和我提供的本地文件路径追加到主机命令，与本机记录合并去重。给我 HTML 本机链接，说明哪些设备未能纳入。不上传数据，不写信。
+
+npx --yes https://github.com/apteryx142857/AI-Annual-Report/releases/download/v1.0.0/ai-annual-report-1.0.0.tgz --lang zh --no-open --year 2026 --offset 8
+```
+
+有其他设备时补一句「我授权你通过 `ssh my-computer-2` 连接并取回精简包。」多台就逐一列出，别发密码或私钥。
+
+## 方式二　在子设备打包，手动复制到主机
+
+每台设备任选一种，分别改用不同的设备名和文件名。把包复制到主机，将**本地文件路径**附在方式一的 Prompt 后发给 Agent。只统计这些包时加 `--no-local`。
+
+**精简包（推荐）**　包含统计和去重所需的元数据，不含对话正文。支持 Codex、Claude Code、Cursor 和 DSH。隐藏目录名可加 `--no-show-names`。
+
+```sh
+npx --yes https://github.com/apteryx142857/AI-Annual-Report/releases/download/v1.0.0/ai-annual-report-1.0.0.tgz --year 2026 --offset 8 --device Laptop --export laptop.zip
+```
+
+**全量原始日志**　以 macOS / Linux 上的 Codex 为例。没有 `archived_sessions` 就删去最后一项。
+
+```sh
+tar -czf laptop-full.tar.gz -C "${CODEX_HOME:-$HOME/.codex}" sessions archived_sessions
+```
+
+原始包可能包含历年对话、代码和敏感信息，仅在可信设备间传递。v1.0.0 可直接导入 Codex 和 DSH 原始会话日志。Claude Code、Cursor 和 DSH SQLite 请用精简包。写信需另行授权，精简包不能用于写信。
+
+## 让 GPT 或 Claude 写一封年终信
 
 仅在你愿意让模型读取会话正文时使用。此模式消耗 Agent 的模型 Token。云端 Agent 会把被读取的内容交给服务商处理。需要让正文留在设备内时，请使用本地模型和离线工具，或者只生成统计报告。
 
 脚本把聊天内容与报告分开。通常只需要 `python3 report.py`。以下 Prompt 给**有权读取本机文件的写作 Agent** 使用。授权的对象是指定年份内相关会话的完整用户和助手交流。默认显示工作区目录名或选择显示会话标题，都不代表授权读取正文。
 
-## 可以直接复制的 Prompt
+### 可以直接复制的 Prompt
 
 把下面的年份、UTC 偏移、工具范围和署名改成自己的选择。只授权一种工具时，在所有读取命令上加 `--only codex`、`--only claude` 或 `--only dsh`。如果工具不支持独立子 Agent，建议直接在新对话里粘贴这段 Prompt，减少最近一项工作的影响。
 
@@ -41,7 +77,7 @@
 
 使用 Claude 写作时，把视角和署名同时改为 Claude。可用 `--codex-home`、`--claude-home` 和 `--dsh-home` 指定已授权的原始数据根目录。如果授权了多台机器的原始记录，对每个来源分别列索引、读取和核对时间，重复的对话只算一次。精简包无法还原对话正文。仓库不会自动访问其他聊天产品或工作账号的记忆。
 
-## 把信放入报告
+### 把信放入报告
 
 核对生成的信后，在项目根目录运行以下命令。年份、时区、工具和外部统计来源按自己的情况填写。
 

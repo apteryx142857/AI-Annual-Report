@@ -2,7 +2,7 @@
 
 把你和 **Codex、Claude Code、Cursor、DeepSeek Harness（DSH）** 的一年做成一份中文年度飞行日志。一条命令生成独立 HTML，电脑和手机都能离线打开。多台设备的记录也可以合并。
 
-[下载互动 Demo](docs/demo.html?raw=true) · [npx 快速开始](#npx-快速开始) · [直接用 Python](#一条命令生成自己的报告) · [多台设备合并](#多台设备合并) · [写信 Prompt](docs/AGENT_PROMPT.md) · [数据与隐私](PRIVACY.md)
+[下载互动 Demo](docs/demo.html?raw=true) · [交给 Agent 生成](docs/AGENT_PROMPT.md) · [npx 快速开始](#npx-快速开始) · [直接用 Python](#一条命令生成自己的报告) · [多台设备合并](#多台设备合并) · [写信 Prompt](docs/AGENT_PROMPT.md#让-gpt-或-claude-写一封年终信) · [数据与隐私](PRIVACY.md)
 
 **统计和浏览都可离线完成，无需调用 AI。** 想收到一封年终信，可以另行授权 GPT 或 Claude 阅读选中的原始对话。只有取材和写信会消耗模型 Token。
 
@@ -89,6 +89,8 @@ python3 report.py
 直接运行 `python3 report.py --demo` 时，演示输出为 `output/demo-年份.html`。Python 版会替换同一路径的旧报告，需要保留时请指定新的 `-o` 路径。
 
 ## 多台设备合并
+
+交给 Agent 操作时，直接提供已授权的 SSH 连接方式，或者手动复制子设备打包的文件。见[两种用法和可复制的 Prompt](docs/AGENT_PROMPT.md)。
 
 在每台源设备上导出一个精简包，只把这个文件复制到汇总设备。包里有统计和去重所需的标识，不含消息正文、代码或附件。压缩后的大小取决于记录量，文件未经加密，请只在可信设备间传递。
 
