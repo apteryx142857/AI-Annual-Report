@@ -283,6 +283,9 @@ class ReportCLITest(unittest.TestCase):
         common = ("--year", 2024, "--offset", 8, "--no-local", self.pack)
         letter = self.root / "letter.txt"
         letter.write_text("你好！\n\n一封模拟测试来信。\n\nGPT", encoding="utf-8")
+        quotes = self.root / "quotes.txt"
+        lines = ["再试一次。", '这个 "a < b" 是什么意思？', "明年见！"]
+        quotes.write_text("\n".join(lines), encoding="utf-8")
 
         def payload():
             html = self.output.read_text(encoding="utf-8")
@@ -291,8 +294,15 @@ class ReportCLITest(unittest.TestCase):
         self.cli(*common, "-o", self.output)
         before = payload()
         self.assertEqual(before[-1].pop("letter"), "")
+        self.assertNotIn("quotes", before[-1])
         self.cli(*common, "--letter", letter, "-o", self.output)
         after = payload()
+        self.assertNotIn("quotes", after[-1])
+        self.cli(*common, "--letter", letter, "--quotes", quotes, "-o", self.output)
+        with_quotes = payload()
+        self.assertEqual(with_quotes[-1].pop("quotes"), lines)
+        self.assertEqual(with_quotes, after)
+        self.assertIn(r"a \u003c b", self.output.read_text(encoding="utf-8"))
         self.assertEqual(after[-1].pop("letter"), letter.read_text(encoding="utf-8"))
         self.assertEqual(before, after)
         self.cli("--demo", "--letter", letter, success=False)
@@ -304,6 +314,23 @@ class ReportCLITest(unittest.TestCase):
             self.root / "other.zip",
             success=False,
         )
+
+    def test_quotes_require_personal_letter_and_protect_input(self):
+        letter = self.root / "letter.txt"
+        letter.write_text("你好！\n模拟正文。\nGPT", encoding="utf-8")
+        quotes = self.root / "quotes.txt"
+        quotes.write_text("第一句\n第二句\n第三句", encoding="utf-8")
+        pair = ("--letter", letter, "--quotes", quotes)
+        common = ("--year", 2024, "--offset", 8, "--no-local", self.sessions)
+        self.cli(*common, "--quotes", quotes, "-o", self.output, success=False)
+        self.cli("--demo", *pair, "-o", self.output, success=False)
+        self.cli(*common, *pair, "--export", self.pack, success=False)
+        self.assertFalse(self.pack.exists())
+        self.assertFalse(self.output.exists())
+        os.link(quotes, self.output)
+        log = self.cli(*common, *pair, "-o", self.output, success=False)
+        self.assertIn("不能覆盖", log)
+        self.assertTrue(quotes.samefile(self.output))
 
     def test_names_independent_of_letter_and_each_other(self):
         title = "Illustrated timeline"
@@ -359,6 +386,7 @@ class ReportCLITest(unittest.TestCase):
         self.assert_private(text)
         rows, devices, usage, claude, _, night, meta = payload
         self.assertTrue(meta["demo"])
+        self.assertNotIn("quotes", meta)
         self.assertEqual(meta["letter"], SAMPLE_LETTER)
         self.assertEqual(len(devices), 5)
         self.assertEqual({d[0] for d in devices}, set(STUDIOS))

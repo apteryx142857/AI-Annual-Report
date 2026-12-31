@@ -5,7 +5,7 @@ import json
 from itertools import groupby
 from pathlib import Path
 
-from narrative import read_letter
+from narrative import read_letter, read_quotes
 from packs import PRODUCTS, night_order, save
 
 
@@ -282,7 +282,22 @@ def night_story(packs):
     }
 
 
-def render(packs, output, *, letter=None):
+def render(packs, output, *, letter=None, quotes=None):
+    selected = None
+    if quotes is not None:
+        if (
+            letter is None
+            or any(p.get("synthetic") for p in packs)
+            or Path(output).suffix.lower() not in (".html", ".htm")
+        ):
+            raise ValueError("--quotes 只能与个人报告的 --letter 一起使用")
+        letter, quotes = Path(letter).expanduser(), Path(quotes).expanduser()
+        if letter.samefile(quotes):
+            raise ValueError("来信和原话必须使用两个不同文件")
+        target = Path(output).expanduser()
+        if target.exists() and (target.samefile(letter) or target.samefile(quotes)):
+            raise ValueError("输出文件不能覆盖来信或原话")
+        selected = read_quotes(quotes)
     text = read_letter(letter)
     if packs[0].get("synthetic"):
         from demo import SAMPLE_LETTER
@@ -292,7 +307,11 @@ def render(packs, output, *, letter=None):
     if not template_file.exists():
         raise ValueError("缺少 template.html，请先运行 npm ci 和 npm run build")
     template = template_file.read_text(encoding="utf-8")
-    if template.count("__DATA__") != 1 or "modelCache, night, report]" not in template:
+    if (
+        template.count("__DATA__") != 1
+        or "modelCache, night, report]" not in template
+        or (selected is not None and "report.quotes" not in template)
+    ):
         raise ValueError("模板与程序不匹配，请运行 npm run build")
     models, cache = {}, {"claude": []}
     claude = claude_totals(packs, cache["claude"])
@@ -303,6 +322,8 @@ def render(packs, output, *, letter=None):
         "demo": bool(packs[0].get("synthetic")),
         "letter": text,
     }
+    if selected is not None:
+        options["quotes"] = selected
     # Adjacent identical hour/model pairs are stored as one run.
     for row in data:
         row[3] = [[*pair, len(list(run))] for pair, run in groupby(row[3])]

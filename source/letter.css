@@ -1,3 +1,62 @@
+#voyage[data-scene='quotes'] .shade:after {
+  background: radial-gradient(ellipse at 50% 46%, #02091c9e 0%, #02091c66 46%, transparent 82%);
+}
+#voyage .page-quotes article {
+  left: 50%;
+  top: 47%;
+  width: min(78vw, 1080px);
+  transform: translate(-50%, -50%);
+  text-align: center;
+  font: 500 clamp(20px, min(3.1vw, 5vh), 50px) / 1.62 var(--story);
+  text-shadow: 0 2px 16px #020710;
+  letter-spacing: 0.055em;
+}
+#voyage .page-quotes h2 {
+  margin: 0 0 6vh;
+  background: none;
+  color: #ffdaa6;
+  font: 500 clamp(13px, 1.9vh, 20px) / 1.5 var(--story);
+  letter-spacing: 0.4em;
+  text-indent: 0.4em;
+}
+.page-quotes .overline:before,
+.page-quotes .overline:after {
+  width: min(14vw, 124px);
+  background: linear-gradient(90deg, transparent, #ffdaa6bf);
+}
+.page-quotes .overline:after { transform: rotate(180deg); }
+.page-quotes blockquote {
+  position: relative;
+  margin: 0 auto;
+  width: fit-content;
+  max-width: 100%;
+  padding: 0 1em;
+  white-space: pre-wrap;
+  text-wrap: balance;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.page-quotes blockquote:before,
+.page-quotes blockquote:after {
+  position: absolute;
+  color: #ffcf97;
+  font: 1.35em/1 var(--serif);
+}
+.page-quotes blockquote:before { content: '“'; margin-left: -0.75em; }
+.page-quotes blockquote:after { content: '”'; margin-left: 0.24em; }
+.page-quotes blockquote + blockquote { margin-top: 4.5vh; }
+#voyage .long-quotes article { font-size: clamp(14px, min(2.35vw, 3.7vh), 36px); }
+@media (max-aspect-ratio: 27/25) {
+  #voyage .page-quotes article { width: 83vw; font-size: min(5.1vw, 3.9vh); }
+  #voyage .long-quotes article { font-size: min(4vw, 3vh); }
+}
+@media (max-height: 540px) {
+  #voyage .page-quotes article { font-size: min(3.25vw, 5vh); line-height: 1.36; }
+  #voyage .long-quotes article { font-size: min(2.7vw, 3.8vh); }
+  #voyage .page-quotes h2 { margin-bottom: 3vh; }
+  .page-quotes blockquote + blockquote { margin-top: 2.2vh; }
+}
+
 #voyage .page7 article h2 {
   margin-top: 0.45em;
   font-size: clamp(26px, min(3.25vw, 5vh), 50px);

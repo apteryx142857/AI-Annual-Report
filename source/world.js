@@ -177,7 +177,10 @@ export function world(canvas, stats, getState) {
       limb - radius - 0.156 * fast + 0.14 * intro - 0.109 * calendar,
       radius,
     );
-    const spectrum = 1 - smooth(0, 0.82, Math.abs(stage - 5));
+    // Leave open sky for the three lines, keeping the envelope out of view
+    // until the reader advances to the letter.
+    const reading = stats.hasQuotes ? 1 - smooth(0, 0.47, Math.abs(stage - 6.5)) : 0;
+    const spectrum = max(reading, 1 - smooth(0, 0.82, Math.abs(stage - 5)));
     const atlasOffset = portrait ? spectrum : 0;
     u.satellite.value.set(
       (mx + 0.375 * atlasOffset) * frameWidth,
@@ -199,7 +202,7 @@ export function world(canvas, stats, getState) {
     back.color.set(0xff9f52).lerp(cold, 1 - sun);
     scenes.forEach((g, i) => {
       const delta = i - stage;
-      g.visible = delta >= -0.82 && delta < 0.98;
+      g.visible = delta >= -0.82 && delta < 0.98 && reading < 1;
       if (!g.visible) return;
       const cover = i === 0;
       const scale = cover
@@ -221,7 +224,7 @@ export function world(canvas, stats, getState) {
       g.position.copy(waypoints[i]);
       g.position.x += offset;
       g.position.y += height;
-      g.scale.setScalar(scale * max(0.001, approach));
+      g.scale.setScalar(scale * max(0.001, approach * (1 - reading)));
       g.rotation.set(
         i === 4 ? 0.244 : i === 1 ? 0.18 : i === 3 ? 0.08 : 0,
         delta * (i === 4 ? -0.42 : 0.22) + 0.043 * sin(t * 0.31 + i),

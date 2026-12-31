@@ -32,7 +32,7 @@
 
 用浏览器打开下载的 HTML 文件。若链接直接显示源码，可在 GitHub 的 [Demo 文件页](docs/demo.html) 点击 **Download raw file** 保存。按左右键、滑动屏幕或开启自动播放即可翻页。配乐和开场点火音效可以分别开关。
 
-### 点火升空后的八站
+### Demo 点火升空后的八站
 
 | 章节 | 可以看到什么 |
 | --- | --- |
@@ -55,11 +55,11 @@
 python3 report.py
 ```
 
-用浏览器打开 `output/report-年份.html`。默认统计本机当年有记录的工具，生成 **8 页**，包括封面、六个统计章节和抵达页。加入来信后共 **9 页**。模板和素材已内置，无需启动服务器。
+用浏览器打开 `output/report-年份.html`。默认统计本机当年有记录的工具，生成 **8 页**，包括封面、六个统计章节和抵达页。只加来信是 **9 页**。若写信 Agent 还核实了三句获准引用的用户原话，可在来信前加入独立的「年度原话」页，共 **10 页**。模板和素材已内置，无需启动服务器。
 
 如果历史含 `.jsonl.zst`、`.jsonl.zstd` 或 DSH SQLite 中的压缩记录，推荐 Python 3.14 或更新版本。较旧的 Python 请先运行 `python3 -m pip install -r requirements.txt` 安装解压依赖。
 
-> **分享前请留意隐私。** 报告和精简包默认保留工作区末级目录名，会话标题默认用代号。需要隐藏目录名时，请在生成或导出时加 `--no-show-names`。个人 HTML 内嵌了详细统计，含信版还会保存整封信。公开展示建议使用模拟 Demo。详见[数据与隐私说明](PRIVACY.md)。
+> **分享前请留意隐私。** 报告和精简包默认保留工作区末级目录名，会话标题默认用代号。需要隐藏目录名时，请在生成或导出时加 `--no-show-names`。个人 HTML 内嵌了详细统计，也会保存你导入的整封信和原话。公开展示建议使用模拟 Demo。详见[数据与隐私说明](PRIVACY.md)。
 
 | 想做什么 | 命令 |
 | --- | --- |
@@ -124,7 +124,7 @@ python3 report.py --year 2026 --offset 8 --no-local ./laptop.tar.gz ./workstatio
 | 模式 | 读取范围 | 能看到什么 |
 | --- | --- | --- |
 | 纯脚本（默认） | 本机记录或导入包里的时间、工具、工作区、模型与用量等字段 | 8 页报告、数据总览、对话榜和海报，无需调用模型 |
-| AI 辅助写信（可选） | 另行授权 Agent 阅读选中的 Codex、Claude Code 或 DSH 原始会话中当年的用户与助手交流 | 在相同统计基础上增加一页可展开的年终信 |
+| AI 辅助写信（可选） | 另行授权 Agent 阅读选中的 Codex、Claude Code 或 DSH 原始会话中当年的用户与助手交流 | 在相同统计基础上增加一页可展开的年终信，还可在信前展示「年度原话」 |
 
 默认从 `~/.codex`、`~/.claude`、Cursor 的用户数据目录和 `~/.dsh/sessions` 读取记录，也可指定其他路径。解析时，脚本可能在内存中解码包含正文的整条记录，但统计不分析消息正文，默认报告和精简包也不保存正文。
 
@@ -147,6 +147,16 @@ python3 report.py --year 2026 --offset 8 --device Desktop ./laptop.tar.gz --lett
 ```
 
 打开报告后在「来信」一章点击信封。信纸展开，文字逐行浮现。可以点「显示全文」或滚动阅读。
+
+### 在来信前加入「年度原话」
+
+如果你愿意展示自己说过的话，请写信 Agent 从授权的对话中逐字核实三句不同的原话，单独保存为 `output/quotes.txt`。使用 UTF-8 纯文本，每行一句，每句最多 48 个字符。无法核实三句时，省略 `--quotes`，保留信件原文。
+
+```sh
+python3 report.py --letter output/letter.txt --quotes output/quotes.txt -o output/with-quotes.html
+```
+
+`--quotes` 必须和 `--letter` 同用，不能与 `--demo` 或 `--export` 同用。脚本只导入指定文件，不会自动从对话中摘录句子。内置 Demo 仍为 9 页。
 
 ## DeepSeek Harness 的数据来源
 
@@ -190,6 +200,6 @@ python3 -B -m unittest discover -s tests
 python3 report.py --demo --year 2026 --offset 0
 ```
 
-`template.html` 只含程序与素材，预留数据占位符。最后一条命令生成与仓库演示相同来源的独立 HTML。请只用纯模拟模式制作公开示例，勿提交个人报告、来信、上下文和精简包。
+`template.html` 只含程序与素材，预留数据占位符。最后一条命令生成与仓库演示相同来源的独立 HTML。请只用纯模拟模式制作公开示例，勿提交个人报告、来信、原话、上下文和精简包。
 
 场景采用 [Three.js](https://github.com/mrdoob/three.js) 渲染，MIT 许可说明已嵌入模板。地球、云层、夜景及月面贴图取自 [Three.js 行星示例资源](https://github.com/mrdoob/three.js/tree/r180/examples/textures/planets)。配乐与开场音效由 Sound 生成。电脑端和手机端长图均截自模拟 Demo。

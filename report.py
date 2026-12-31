@@ -96,6 +96,12 @@ def options():
         type=Path,
         help="嵌入 Agent 阅读完整会话后写好的单封来信 .txt，默认无来信页",
     )
+    p.add_argument(
+        "--quotes",
+        type=Path,
+        metavar="PATH",
+        help="配合 --letter 嵌入三句精选原话，UTF-8 .txt，每句一行，最多 48 字",
+    )
     args = p.parse_intermixed_args()
     if not (-14 <= args.offset <= 14 and (args.offset * 60).is_integer()):
         p.error("请指定有效的 UTC 小时偏移")
@@ -114,6 +120,10 @@ def options():
         p.error("--demo 只使用内置合成数据，不能组合其他来源")
     if args.no_local and not (args.sources or args.demo):
         p.error("--no-local 需要指定来源")
+    if args.quotes:
+        if not args.letter or args.demo or args.export:
+            p.error("--quotes 只能与个人报告的 --letter 一起使用")
+        args.quotes = args.quotes.expanduser()
     if args.letter:
         if args.demo or args.export:
             p.error("--letter 只能用于个人报告，不能用于演示或精简包")
@@ -269,6 +279,8 @@ def destination(args):
     protected.extend(s.expanduser() for s in args.sources)
     if args.letter:
         protected.append(args.letter)
+    if args.quotes:
+        protected.append(args.quotes)
     if any(
         resolved == path.resolve()
         or (output.exists() and path.exists() and output.samefile(path))
@@ -294,7 +306,7 @@ def main():
             )
             print("已导出精简包", output)
         else:
-            render(packs, output, letter=args.letter)
+            render(packs, output, letter=args.letter, quotes=args.quotes)
             print("已生成离线年报", output)
     except (ValueError, OSError, RuntimeError, EOFError) as exc:
         print("生成失败，" + str(exc), file=sys.stderr)

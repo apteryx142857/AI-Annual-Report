@@ -14,22 +14,40 @@ const $ = (id) => document.getElementById(id),
   s = compute(data, claude, modelUsage, report),
   usage = spectrum(s.tools, modelUsage, claude, modelCache),
   playFlight = soundtrack($('music'), $('sound'));
-const chapters = ['发射', '星群', '时钟', '航迹', '空间站', '光谱', '卫星', '来信', '抵达'];
+const note = report.letter || '';
+const quotes = note && !report.demo && Array.isArray(report.quotes) && report.quotes.length === 3
+  ? report.quotes : null;
+// Page numbers follow the visible chapters. Flight positions stay fixed even
+// when the optional stop between the satellites and the envelope is absent.
+const chapters = [
+  { title: '发射', stage: 0, seconds: 6 },
+  { title: '星群', stage: 1, seconds: 10 },
+  { title: '时钟', stage: 2, seconds: 10 },
+  { title: '航迹', stage: 3, seconds: 12 },
+  { title: '空间站', stage: 4, seconds: 12 },
+  { title: '光谱', stage: 5, seconds: 18 },
+  { title: '卫星', stage: 6, seconds: 12 },
+];
+if (quotes) chapters.push({ title: '原话', stage: 6.5, seconds: 14 });
+if (note) chapters.push({ title: '来信', stage: 7, seconds: 10 });
+chapters.push({ title: '抵达', stage: 8, seconds: 0 });
+const chapter = (name) => chapters.findIndex(({ title }) => title === name);
 const last = chapters.length - 1,
-  letter = chapters.indexOf('来信'),
-  destinations = { '#devices': chapters.indexOf('卫星'), '#workspaces': chapters.indexOf('空间站') },
-  spectrumPage = chapters.indexOf('光谱'),
-  calendar = chapters.indexOf('航迹'),
+  letter = chapter('来信'),
+  quotePage = chapter('原话'),
+  destinations = { '#devices': chapter('卫星'), '#workspaces': chapter('空间站') },
+  spectrumPage = chapter('光谱'),
+  calendar = chapter('航迹'),
   firstMonth = s.months[10] ? 10 : s.peakMonth;
+if (note) destinations['#letter'] = letter;
+if (quotes) destinations['#quotes'] = quotePage;
 document.title = s.year + ' · AI Token Annual Report' + (report.demo ? ' · 模拟数据' : '');
 s.demo = report.demo;
 s.deviceCount = Math.max(1, devices.length);
-const note = report.letter || '';
 s.hasLetter = !!note;
+s.hasQuotes = !!quotes;
 const signatory = note.trim().split('\n').at(-1)?.trim();
 const sender = ['GPT','Claude','ChatGPT'].includes(signatory) ? signatory : '编程助手';
-const count = chapters.length - (note ? 0 : 1);
-const autoSecs = [6, 10, 10, 12, 12, 18, 12, 10, 0];
 const svg = (path, size = 24) =>
   `<svg viewBox="0 0 24 24" width="${size}" height="${size}"><path d="${path}"/></svg>`;
 const right = svg('M3 12h17M14 5l7 7-7 7'),
@@ -42,7 +60,7 @@ const productAtHash = (hash) => s.tools.findIndex((t) => hash === '#usage-' + t.
 const productTab = (hash) => paired ? productAtHash(hash) + 1 : 0;
 const usageHash = (hash) => hash === '#usage' || productAtHash(hash) >= 0;
 const helpers = ['', '一个编程助手', '两个编程助手', '三个编程助手', '四个编程助手'];
-let index = location.hash === '#letter' && note ? letter : usageHash(location.hash) ? spectrumPage : destinations[location.hash] ?? 0,
+let index = usageHash(location.hash) ? spectrumPage : destinations[location.hash] ?? 0,
   month = firstMonth,
   hour = s.peakHour,
   monthsPaused = false,
@@ -156,11 +174,14 @@ function make() {
       return usage(usageMonth, byMessages, productIndex, showCache);
     case 6:
       return satellites();
-    case 7:
+    case quotePage:
+      return `<h2 class="overline">年度原话</h2>${quotes.map((line) =>
+        `<blockquote>${esc(line)}</blockquote>`).join('')}`;
+    case letter:
       return `${kicker('来信 · 岁末')}<h2>有一封信，<br>想在年末交给你。</h2>
       <div class="postscript">来自 ${sender}　·　${report.year} 年${report.demo ? '　·　模拟数据' : ''}</div>
       <button class="ivory" data-fn="openLetter">拆开这封信 ${right}</button>`;
-    case 8:
+    case last:
       return `<div class="ending"><div class="overline future">${s.year + 1}</div><h2>下一站，想去哪儿？</h2><p>谢谢你在这 ${s.daily.length} 天里留下的记录。</p>
  <div class="ending-stats">${[
    [fmt(s.count), '条消息'],
@@ -174,8 +195,10 @@ function make() {
   }
 }
 function paint(instant = false, arrival = 0) {
-  $('page').className = 'page' + index;
+  $('page').className = index === quotePage ? 'page-quotes' : 'page' + chapters[index].stage;
   $('page').innerHTML = index === 0 || index === last ? make() : '<article>' + make() + '</article>';
+  if (index === quotePage && quotes.some((line) => Array.from(line).length > 20))
+    $('page').classList.add('long-quotes');
   if (index === letter) {
     $('page').insertAdjacentHTML('beforeend','<button class="envelope-hit" data-fn="openLetter" aria-label="打开信封" tabindex="-1"></button>');
   }
@@ -272,7 +295,7 @@ function setAuto(on) {
     move(0);
     return;
   }
-  const delay = autoSecs[index] * 1000;
+  const delay = chapters[index].seconds * 1000;
   bar.animate([{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], {
     duration: delay,
   });
@@ -310,7 +333,6 @@ function move(to, manual = false) {
     month = firstMonth;
     hour = s.peakHour;
   }
-  if (!note && to === letter) to = index < letter ? last : letter - 1;
   if (to < 0 || to >= chapters.length) return;
   clearTimeout(monthTimer);
   if (to === calendar && index !== calendar) {
@@ -318,7 +340,7 @@ function move(to, manual = false) {
     monthsPaused = false;
   }
   station.clear();
-  const duration = flightTime(index, to);
+  const duration = flightTime(chapters[index].stage, chapters[to].stage);
   playFlight(index, to);
   const arrival = scene ? duration * 580 : 0;
   if (arrival && !reduced && !document.querySelector('.departing')) {
@@ -335,10 +357,10 @@ function move(to, manual = false) {
     out.onfinish = () => echo.remove();
   }
   index = to;
-  $('voyage').dataset.scene = to;
+  $('voyage').dataset.scene = to === quotePage ? 'quotes' : chapters[to].stage;
   $('back').disabled = !to;
   $('next').disabled = to === last;
-  $('number').innerHTML = pad(to === last ? count : to + 1) + ' <i></i> ' + pad(count);
+  $('number').innerHTML = pad(to + 1) + ' <i></i> ' + pad(chapters.length);
   Array.from($('rail').children).forEach((b, i) =>
     b.setAttribute('aria-current', +b.dataset.idx === index ? 'step' : 'false'),
   );
@@ -377,7 +399,7 @@ async function showDialog(dialog) {
 $('back').innerHTML = left;
 $('next').innerHTML = right;
 $('rail').innerHTML = chapters
-  .map((title, i) => !note && i === letter ? '' : `<button aria-label="${title}" data-idx="${i}"><span>${title}</span></button>`)
+  .map(({ title }, i) => `<button aria-label="${title}" data-idx="${i}"><span>${title}</span></button>`)
   .join('');
 $('rail').onclick = (e) => {
   const b = e.target.closest('button');
@@ -530,7 +552,8 @@ function fallback() {
   const scale = Math.min(devicePixelRatio, 2, 2200 / Math.max(innerWidth, innerHeight));
   canvas.width = Math.round(innerWidth * scale);
   canvas.height = Math.round(innerHeight * scale);
-  drawBackdrop(canvas, s.year, index);
+  // Share the unobstructed spectrum backdrop on browsers without WebGL.
+  drawBackdrop(canvas, s.year, index === quotePage ? spectrumPage : chapters[index].stage);
   $('backup').replaceChildren(canvas);
 }
 window.addEventListener('resize', () => {
@@ -543,7 +566,7 @@ $('cosmos').addEventListener('unsupported', () => {
 });
 try {
   scene = world($('cosmos'), s, () => ({
-    index,
+    index: chapters[index].stage,
     month,
     memo: 0,
     hour,
@@ -557,7 +580,6 @@ try {
 move(index);
 window.addEventListener('hashchange', () => {
   if (destinations[location.hash] != null) move(destinations[location.hash], true);
-  if (location.hash === '#letter' && note) move(letter, true);
   if (usageHash(location.hash)) {
     usageMonth = -1;
     productIndex = productTab(location.hash);
