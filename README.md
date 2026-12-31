@@ -2,9 +2,23 @@
 
 把你和 **Codex、Claude Code、Cursor、DeepSeek Harness（DSH）** 的一年做成一份中文年度飞行日志。一条命令生成独立 HTML，电脑和手机都能离线打开。多台设备的记录也可以合并。
 
-[下载互动 Demo](docs/demo.html?raw=true) · [快速开始](#一条命令生成自己的报告) · [多台设备合并](#多台设备合并) · [写信 Prompt](docs/AGENT_PROMPT.md) · [数据与隐私](PRIVACY.md)
+[下载互动 Demo](docs/demo.html?raw=true) · [npx 快速开始](#npx-快速开始) · [直接用 Python](#一条命令生成自己的报告) · [多台设备合并](#多台设备合并) · [写信 Prompt](docs/AGENT_PROMPT.md) · [数据与隐私](PRIVACY.md)
 
-**默认全程离线，无需调用 AI。** 想收到一封年终信，可以另行授权 GPT 或 Claude 阅读选中的原始对话。只有取材和写信会消耗模型 Token。
+**统计和浏览都可离线完成，无需调用 AI。** 想收到一封年终信，可以另行授权 GPT 或 Claude 阅读选中的原始对话。只有取材和写信会消耗模型 Token。
+
+## npx 快速开始
+
+准备好 Node.js 20+（含 npx）和 Python 3.11+，在想保存报告的目录里运行以下命令。
+
+```sh
+npx --yes https://github.com/apteryx142857/AI-Annual-Report/releases/download/v1.0.0/ai-annual-report-1.0.0.tgz --lang zh --no-open
+```
+
+默认生成中文报告，不自动打开浏览器，`--lang zh` 和 `--no-open` 都可省略。想生成后直接查看，把 `--no-open` 换成 `--open`。只想体验模拟数据，在命令末尾加 `--demo`，不会扫描本机记录。
+
+- **输出位置**　终端会打印绝对路径。默认在当前目录生成 `ai-annual-report-年份.html`，演示版为 `ai-annual-report-demo-年份.html`。重名时自动在扩展名前加 `-2`、`-3` 等。用 `-o`、`--output` 或 `--export` 指定的文件已存在时，npx 版会拒绝覆盖。
+- **运行环境**　npx 首次运行或刷新缓存时从 GitHub 下载程序。发布包没有运行时 npm 依赖，不会自动安装 Python 或其依赖。含 Zstandard 压缩记录时推荐 Python 3.14+。使用 Python 3.11–3.13 读取这类记录，请先运行 `python3 -m pip install "zstandard>=0.22"`。
+- **更多用法**　npx 支持下文 `python3 report.py` 的全部选项，把选项和文件路径接在上面的命令后即可。`--letter` 和 `--quotes` 只嵌入已有文件。授权 Agent 读取原始会话取材时，请用[仓库版写信工具](docs/AGENT_PROMPT.md)。
 
 ## 年度报告预览
 
@@ -49,7 +63,7 @@
 
 ## 一条命令生成自己的报告
 
-下载并解压仓库，在终端进入 `report.py` 所在目录。使用 Python 3.11 或更高版本运行以下命令。
+直接使用 Python 无需安装 Node.js。下载并解压仓库，在终端进入 `report.py` 所在目录。使用 Python 3.11 或更高版本运行以下命令。
 
 ```sh
 python3 report.py
@@ -72,7 +86,7 @@ python3 report.py
 | 同时显示目录名和已有标题 | `python3 report.py --show-session-names` |
 | 查看全部参数 | `python3 report.py --help` |
 
-演示输出为 `output/demo-年份.html`。同一路径的旧报告会被替换，需要保留时请指定新的 `-o` 路径。
+直接运行 `python3 report.py --demo` 时，演示输出为 `output/demo-年份.html`。Python 版会替换同一路径的旧报告，需要保留时请指定新的 `-o` 路径。
 
 ## 多台设备合并
 
@@ -191,7 +205,7 @@ Cursor 的对话和 Agent 记录保存在用户目录下的 SQLite 数据库 `gl
 
 ## 开发与复现
 
-日常使用无需 Node.js。修改前端后可用 Node.js 20 及以上版本执行以下命令。
+使用仓库中的 Python 脚本生成报告无需 Node.js。修改前端后可用 Node.js 20 及以上版本执行以下命令。
 
 ```sh
 npm ci

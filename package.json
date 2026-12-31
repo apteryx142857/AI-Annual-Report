@@ -3,17 +3,39 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
+  "description": "Generate a private, offline AI coding annual report from local usage records",
+  "bin": {
+    "ai-annual-report": "bin/ai-annual-report.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "files": [
+    "bin/ai-annual-report.mjs",
+    "PRIVACY.md",
+    "template.html",
+    "report.py",
+    "archives.py",
+    "build.py",
+    "demo.py",
+    "dsh_sqlite.py",
+    "narrative.py",
+    "packs.py",
+    "scan.py",
+    "scan_claude.py",
+    "scan_cursor.py",
+    "scan_dsh.py",
+    "requirements.txt"
+  ],
   "scripts": {
     "bundle": "node bundle.mjs",
     "build": "node bundle.mjs",
     "test": "python3 -m unittest discover -s tests",
     "demo": "python3 report.py --demo"
   },
-  "dependencies": {
-    "esbuild": "^0.25.12",
-    "three": "^0.180.0"
-  },
   "devDependencies": {
-    "prettier": "^3.6.2"
+    "esbuild": "^0.25.12",
+    "prettier": "^3.6.2",
+    "three": "^0.180.0"
   }
 }

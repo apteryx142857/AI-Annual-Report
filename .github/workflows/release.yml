@@ -1,0 +1,43 @@
+name: Release npx package
+
+on:
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check version and test the offline package
+        run: |
+          version=$(node -p "require('./package.json').version")
+          test "$GITHUB_REF_NAME" = "v$version"
+          python3 -B -m unittest discover -s tests -p test_npx.py
+          npm pack --offline --ignore-scripts
+      - name: Publish the release archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          file="ai-annual-report-${GITHUB_REF_NAME#v}.tgz"
+          url="https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME/$file"
+          {
+            echo '在想保存报告的目录里运行以下命令。需要 Node.js 20+ 和 Python 3.11+，推荐 Python 3.14+。'
+            echo
+            echo '```sh'
+            echo "npx --yes $url --lang zh --no-open"
+            echo '```'
+            echo
+            echo '默认在本机统计，输出独立 HTML。加 `--demo` 可用模拟数据试用。个人报告包含使用记录，请勿公开上传。'
+            echo
+            echo "SHA-256  $(sha256sum "$file" | cut -d' ' -f1)"
+          } > "$RUNNER_TEMP/release-notes.md"
+          gh release create "$GITHUB_REF_NAME" "$file" --verify-tag \
+            --title "AI Token Annual Report $GITHUB_REF_NAME" \
+            --notes-file "$RUNNER_TEMP/release-notes.md"

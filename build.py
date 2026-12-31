@@ -282,7 +282,7 @@ def night_story(packs):
     }
 
 
-def render(packs, output, *, letter=None, quotes=None):
+def render(packs, output, *, letter=None, quotes=None, collision="replace"):
     selected = None
     if quotes is not None:
         if (
@@ -339,4 +339,6 @@ def render(packs, output, *, letter=None, quotes=None):
     encoded = json.dumps(
         payload, ensure_ascii=False, separators=(",", ":"), allow_nan=False
     ).replace("<", "\\u003c")
-    save(output, template.replace("__DATA__", encoded).encode())
+    return save(
+        output, template.replace("__DATA__", encoded).encode(), collision=collision
+    )

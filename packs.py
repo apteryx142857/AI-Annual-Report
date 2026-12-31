@@ -25,11 +25,30 @@ def device_label(label):
     return label.strip()
 
 
-def save(path, payload):
+def save(path, payload, *, collision="replace"):
     path = Path(path).expanduser()
-    if path.is_symlink():
+    if collision != "number" and path.is_symlink():
         raise ValueError("输出文件不能是符号链接")
     path.parent.mkdir(parents=True, exist_ok=True)
+    if collision != "replace":
+        # Reserve the name at write time, even if two npx runs finish together.
+        target, number = path, 1
+        while True:
+            try:
+                fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+            except FileExistsError:
+                if collision != "number":
+                    raise ValueError("输出文件已存在，请指定其他路径") from None
+                number += 1
+                target = path.with_name(f"{path.stem}-{number}{path.suffix}")
+                continue
+            try:
+                with os.fdopen(fd, "wb") as stream:
+                    stream.write(payload)
+            except BaseException:
+                target.unlink(missing_ok=True)
+                raise
+            return target
     with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as tmp:
         tmp_path = Path(tmp.name)
         try:
@@ -38,6 +57,7 @@ def save(path, payload):
             os.replace(tmp_path, path)
         finally:
             tmp_path.unlink(missing_ok=True)
+    return path
 
 
 def night_order(stamp):
@@ -70,7 +90,9 @@ def _portable_packs(packs, show_names, session_names):
     return result
 
 
-def export_file(path, packs, *, show_names=False, session_names=False):
+def export_file(
+    path, packs, *, show_names=False, session_names=False, collision="replace"
+):
     path = Path(path)
     if not path.name.endswith(PORTABLE):
         raise ValueError("精简包文件名请使用 " + "、".join(PORTABLE) + " 结尾")
@@ -80,7 +102,7 @@ def export_file(path, packs, *, show_names=False, session_names=False):
     ).encode()
     if len(raw) > MAX_BYTES:
         raise ValueError("精简包解压后超过 128 MiB，请拆分来源")
-    save(path, wrap_summary(path.name, raw))
+    save(path, wrap_summary(path.name, raw), collision=collision)
 
 
 def _key(value):

@@ -24,12 +24,21 @@ PRODUCTS = {
 }
 
 
-def options():
+def options(*, npx=False):
     now = dt.datetime.now().astimezone()
     p = argparse.ArgumentParser(
+        prog="ai-annual-report" if npx else None,
         description="本地生成 Codex、Claude Code、Cursor 和 DeepSeek Harness 年报，默认离线。",
         allow_abbrev=False,
     )
+    if npx:
+        p.add_argument("--lang", choices=["zh"], default="zh", help="生成中文报告")
+        p.add_argument(
+            "--open",
+            action=argparse.BooleanOptionalAction,
+            default=False,
+            help="生成后在浏览器中打开报告，默认不打开",
+        )
     p.add_argument(
         "sources",
         nargs="*",
@@ -89,7 +98,12 @@ def options():
         help="只导出精简包，支持 .pack.json.gz、.zip、.tar.gz 或 .tgz",
     )
     target.add_argument(
-        "-o", "--output", type=Path, help="生成路径，默认 output/report-年份.html"
+        "-o",
+        "--output",
+        type=Path,
+        help="生成路径，默认当前目录，重名自动编号"
+        if npx
+        else "生成路径，默认 output/report-年份.html",
     )
     p.add_argument(
         "--letter",
@@ -103,6 +117,8 @@ def options():
         help="配合 --letter 嵌入三句精选原话，UTF-8 .txt，每句一行，最多 48 字",
     )
     args = p.parse_intermixed_args()
+    if npx and args.open and args.export:
+        p.error("--open 只能用于 HTML 报告")
     if not (-14 <= args.offset <= 14 and (args.offset * 60).is_integer()):
         p.error("请指定有效的 UTC 小时偏移")
     if args.year is None:
@@ -259,11 +275,16 @@ def inputs(args):
     return [clean_pack(p, year, offset, names, args.show_session_names) for p in packs]
 
 
-def destination(args):
-    prefix = "demo" if args.demo else "report"
-    output = (
-        args.export or args.output or Path(f"output/{prefix}-{args.year}.html")
-    ).expanduser()
+def destination(args, *, npx=False):
+    output = args.export or args.output
+    if npx:
+        prefix = "ai-annual-report-demo" if args.demo else "ai-annual-report"
+        output = (output or Path(f"{prefix}-{args.year}.html")).expanduser().absolute()
+        if (args.export or args.output) and output.exists():
+            raise ValueError("输出文件已存在，请指定其他路径")
+    else:
+        prefix = "demo" if args.demo else "report"
+        output = (output or Path(f"output/{prefix}-{args.year}.html")).expanduser()
     resolved = output.resolve()
     root = Path(__file__).resolve().parent
     protected = [
@@ -292,10 +313,15 @@ def destination(args):
     return output
 
 
-def main():
-    args = options()
+def main(*, npx=False):
+    args = options(npx=npx)
     try:
-        output = destination(args)
+        output = destination(args, npx=npx)
+        collision = "replace"
+        if npx:
+            collision = "error" if args.export or args.output else "number"
+            if not args.demo:
+                print(f"正在汇总 {args.year} 年的使用记录…", flush=True)
         packs = inputs(args)
         if args.export:
             export_file(
@@ -303,11 +329,23 @@ def main():
                 packs,
                 show_names=args.show_names,
                 session_names=args.show_session_names,
+                collision=collision,
             )
             print("已导出精简包", output)
         else:
-            render(packs, output, letter=args.letter, quotes=args.quotes)
+            output = render(
+                packs, output, letter=args.letter, quotes=args.quotes, collision=collision
+            )
             print("已生成离线年报", output)
+            if npx and args.open:
+                import webbrowser
+
+                try:
+                    opened = webbrowser.open(output.as_uri())
+                except (OSError, webbrowser.Error):
+                    opened = False
+                if not opened:
+                    print("无法自动打开，请用浏览器打开上面的文件。", file=sys.stderr)
     except (ValueError, OSError, RuntimeError, EOFError) as exc:
         print("生成失败，" + str(exc), file=sys.stderr)
         return 1
@@ -315,4 +353,4 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(npx=os.environ.get("AI_ANNUAL_REPORT_NPX") == "1"))

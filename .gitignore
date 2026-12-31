@@ -5,6 +5,11 @@
 !/PRIVACY.md
 !/package.json
 !/package-lock.json
+!/bin/
+!/bin/ai-annual-report.mjs
+!/.github/
+!/.github/workflows/
+!/.github/workflows/release.yml
 !/bundle.mjs
 !/requirements.txt
 !/report.py
